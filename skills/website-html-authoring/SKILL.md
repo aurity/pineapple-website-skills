@@ -26,6 +26,8 @@ Put unique heroes and page-specific calls to action inside `main`. A tool that s
 
 ## Make the content editable
 
+For dynamic lists of pages, blog posts, products or testimonials on a supported Pineapple build, see [Pineapple CMS collections](references/pineapple-cms.md). Keep the records in the dashboard and supply only the item template and its CSS in the page.
+
 - Keep each heading, paragraph, list item and caption as a natural text unit. A phrase can contain `strong`, `em`, `mark` or a link. Avoid separately positioned words, unnecessary wrapper spans, manual line breaks for layout and text baked into images.
 - Use heading levels for the document outline. Control appearance with shared styles. Keep link destinations and button labels separate from adjacent copy.
 - For Pineapple enquiries, follow [the contact form example](references/components.md#pineapple-contact-forms) before import or use Connect to Leads afterwards. Confirm the target supports it. Preserve other form destinations.
