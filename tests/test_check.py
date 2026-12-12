@@ -58,6 +58,21 @@ class ExportChecks(unittest.TestCase):
         self.change('type="submit"', 'type="button"')
         self.assertTrue({"contact-target", "contact-fields", "contact-email", "contact-submit"} <= self.findings())
 
+    def test_contact_fields_match_the_destination(self):
+        self.change("</main>", """
+          <form data-pb-form="contact" method="post">
+            <input type="email" name="email" required>
+            <input name="email" disabled>
+            <button type="submit">Send</button>
+          </form></main>""")
+        self.assertEqual(self.findings(expected=0), {"contact-delivery"})
+        self.change('name="email" disabled', 'name="card" autocomplete="billing cc-number"')
+        self.assertIn("contact-fields", self.findings())
+        self.change('name="card" autocomplete="billing cc-number"', 'name="constructor"')
+        self.assertIn("contact-fields", self.findings())
+        self.change('name="constructor"', 'name="note" readonly')
+        self.assertIn("contact-fields", self.findings())
+
     def test_clean_export(self):
         self.assertFalse(self.findings("--strict", expected=0))
 

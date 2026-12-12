@@ -155,14 +155,10 @@ class Page(HTMLParser):
             self.issue("contact-delivery", "Confirm Connect to Leads support and separately verify authorized delivery")
         elif tag in ("form", "iframe", "object", "embed"):
             self.issue("integration", f"Verify or replace <{tag}> for the destination")
-        if tag in ("button", "input", "select", "textarea") and "disabled" not in a:
+        if tag in ("button", "input", "select", "textarea", "fieldset"):
             form = next((f for t, f, _ in reversed(self.stack) if t == "form"), {})
             if form.get("data-pb-form") == "contact":
-                kind = a.get("type", "submit" if tag == "button" else "text").lower() if tag in ("button", "input") else tag
-                if any(key in a for key in ("form", "formaction", "formmethod", "formenctype", "formtarget", "formnovalidate", "multiple")):
-                    self.issue("contact-target", "Remove form overrides and multiple selection", "error")
-                if kind not in ("reset", "button"):
-                    self.contact_forms[form.get("name") or "contact"].append((kind, a))
+                self.contact_control(form.get("name") or "contact", tag, a)
         if tag == "button" and "type" not in a:
             self.issue("button-type", "Specify the button type")
         if tag not in VOID:
@@ -204,6 +200,30 @@ class Page(HTMLParser):
                     target = urljoin(LOCAL + self.route, a.get("href", "")) if tag == "a" else ""
                     self.landmarks[t][-1].append((label, target))
 
+    def contact_control(self, name, tag, attrs):
+        if tag == "fieldset":
+            if "disabled" in attrs:
+                self.issue("contact-fields", "Remove disabled fieldsets", "error")
+            return
+        overrides = {"form", "dirname", "formaction", "formmethod", "formenctype", "formtarget", "formnovalidate"}
+        if overrides.intersection(attrs):
+            self.issue("contact-target", "Keep controls and submission settings inside one form", "error")
+        if "disabled" in attrs:
+            return
+        kind = tag
+        if tag in ("button", "input"):
+            kind = attrs.get("type", "").lower() or ("submit" if tag == "button" else "text")
+            if kind in ("reset", "button"):
+                return
+            if kind != "submit" and (tag == "button" or kind not in ("text", "tel", "checkbox", "email")):
+                self.issue("contact-fields", "Unsupported contact control", "error")
+        if kind != "submit" and (
+            "readonly" in attrs or "multiple" in attrs
+            or re.search(r"(?:^|\s)(?:cc-|current-password|new-password|one-time-code)", attrs.get("autocomplete", ""), re.I)
+        ):
+            self.issue("contact-fields", "Use editable fields without sensitive data or multiple selection", "error")
+        self.contact_forms[name].append((kind, attrs))
+
     def inspect(self):
         for controls in self.contact_forms.values():
             fields = [(kind, a) for kind, a in controls if kind != "submit"]
@@ -213,9 +233,11 @@ class Page(HTMLParser):
                 self.issue("contact-email", "Include one required email field", "error")
             if not any(kind == "submit" for kind, _ in controls) or any(kind == "submit" and a.get("name") for kind, a in controls):
                 self.issue("contact-submit", "Include an unnamed submit button", "error")
-            if (len(fields) > 8 or len(set(names)) != len(names)
-                    or any(not re.fullmatch(r"[a-z][a-z0-9_-]{0,31}", key) for key in names)
-                    or any(kind not in ("email", "text", "tel", "checkbox", "select", "textarea") for kind, _ in fields)):
+            if (
+                len(fields) > 8 or len(set(names)) != len(names)
+                or any(not re.fullmatch(r"[a-z][a-z0-9_-]{0,31}", key) for key in names)
+                or {"constructor", "prototype"}.intersection(names)
+            ):
                 self.issue("contact-fields", "Use up to eight supported fields with unique simple names", "error")
         if self.tags["base"]:
             self.issue("base", "Resolve relative paths before removing the base element")
