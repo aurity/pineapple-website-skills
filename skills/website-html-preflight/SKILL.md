@@ -37,6 +37,8 @@ Resolve **errors** first. Group repeated findings by shared template or variable
 - **Interaction** — Distinguish links that navigate from buttons that act. Check focus, tab order, touch targets and keyboard operation. Verify menu destinations, gallery access, moving content with reduced motion, video controls, map directions, and form or booking fallbacks with scripts off. Flag any feature needing a native replacement. Never send a real submission during a routine audit.
 - **Layout** — Inspect phone, tablet, desktop and the widths just before and after layout changes. Try a narrow 320px screen, zoom and long labels. Look for collisions, clipped text, empty sections, cropped controls and unwanted horizontal scrolling. Verify readability and contrast in normal, hover and focus states.
 
+For Google Maps, check each [location link](../website-html-authoring/references/components.md#google-maps-in-pineapple-html-pages). The offline checker validates the fallback URL and settings. Confirm the actual pin, plan eligibility, mobile controls and link on the destination. A successful offline check cannot verify a Google response. Remove embedded keys from the export and keep them out of reports.
+
 ## 4. Fix and recheck
 
 In audit mode, give a prioritized list. When asked to fix, change shared sources first, regenerate the export through a trusted workflow, then recheck every affected page. Preserve content and URLs. Do not silently remove a feature to make a check pass.

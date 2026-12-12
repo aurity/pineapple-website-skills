@@ -30,6 +30,8 @@ Put unique heroes and page-specific calls to action inside `main`. A tool that s
 - Use heading levels for the document outline. Control appearance with shared styles. Keep link destinations and button labels separate from adjacent copy.
 - Follow [component decisions](references/components.md) for links, buttons, icons, menus, forms, maps, galleries, carousels and moving strips. Prefer semantic HTML with a useful script-free state. Keep runtime dependencies out of the export unless the target supports them.
 
+For an inline Google map, use the [Pineapple location link](references/components.md#google-maps-in-pineapple-html-pages) with a verified address and matching fallback URL. Leave Google keys and scripts out of the export.
+
 ## Design for the space available
 
 Use flexible tracks, wrapping rows, intrinsic media sizes and natural document flow. Let narrow columns stack before text or controls collide. Allow grid and flex children to shrink with `min-width: 0` where needed. Test longer names and translated labels. Avoid fixed text heights and page-wide overflow hiding.

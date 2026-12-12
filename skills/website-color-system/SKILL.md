@@ -60,6 +60,8 @@ Use a separate foreground such as `--on-primary` when button text should remain 
 3. Keep distinct named purposes, text, interactive states, status colors, transparency, gradients and artwork out of automatic near-color merging. Preserve contrast and meaningful boundaries. Keep one-offs local. For ambiguous changes, show the proposed match, where it applies and the visible effect before applying it globally.
 4. Preserve original values as fallbacks when migrating existing markup. If an export flattens two independent roles into one value, retain the original token mapping where possible and flag any lost editability.
 
+For maps, reuse the site link and focus colors on the visible address. Leave Google map tiles, provider controls and attribution in the provider’s own palette. Exclude those colors when counting website swatches.
+
 ## Verify before handoff
 
 - Check the homepage and a different template when available, at mobile and desktop widths. Include navigation, cards, forms, buttons, borders, footer and supported modes. Inspect the actual rendered colors, including imagery behind text.
