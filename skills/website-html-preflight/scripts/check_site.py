@@ -66,6 +66,7 @@ class Page(HTMLParser):
         self.title = ""
         self.heading = ""
         self.lang = ""
+        self.contact_forms = {}
 
     def issue(self, code, detail, level="review"):
         self.findings.append((self.file, level, code, detail))
@@ -144,8 +145,24 @@ class Page(HTMLParser):
             key.startswith("on") for key in a
         ):
             self.issue("script", "Check the export without scripts")
-        if tag in ("form", "iframe", "object", "embed"):
+        if tag == "form" and a.get("data-pb-form") == "contact":
+            name = a.get("name") or "contact"
+            if name in self.contact_forms or not re.fullmatch(r"[A-Za-z][A-Za-z0-9_-]{0,31}", name):
+                self.issue("contact-name", "Give each contact form a unique simple name", "error")
+            if a.get("action") not in (None, "", "#") or a.get("method", "").lower() != "post":
+                self.issue("contact-target", "Use method=post without an action", "error")
+            self.contact_forms[name] = []
+            self.issue("contact-delivery", "Confirm Connect to Leads support and separately verify authorized delivery")
+        elif tag in ("form", "iframe", "object", "embed"):
             self.issue("integration", f"Verify or replace <{tag}> for the destination")
+        if tag in ("button", "input", "select", "textarea") and "disabled" not in a:
+            form = next((f for t, f, _ in reversed(self.stack) if t == "form"), {})
+            if form.get("data-pb-form") == "contact":
+                kind = a.get("type", "submit" if tag == "button" else "text").lower() if tag in ("button", "input") else tag
+                if any(key in a for key in ("form", "formaction", "formmethod", "formenctype", "formtarget", "formnovalidate", "multiple")):
+                    self.issue("contact-target", "Remove form overrides and multiple selection", "error")
+                if kind not in ("reset", "button"):
+                    self.contact_forms[form.get("name") or "contact"].append((kind, a))
         if tag == "button" and "type" not in a:
             self.issue("button-type", "Specify the button type")
         if tag not in VOID:
@@ -188,6 +205,18 @@ class Page(HTMLParser):
                     self.landmarks[t][-1].append((label, target))
 
     def inspect(self):
+        for controls in self.contact_forms.values():
+            fields = [(kind, a) for kind, a in controls if kind != "submit"]
+            names = [a.get("name", "").lower() for _, a in fields]
+            emails = [a for kind, a in fields if kind == "email"]
+            if len(emails) != 1 or "required" not in emails[0]:
+                self.issue("contact-email", "Include one required email field", "error")
+            if not any(kind == "submit" for kind, _ in controls) or any(kind == "submit" and a.get("name") for kind, a in controls):
+                self.issue("contact-submit", "Include an unnamed submit button", "error")
+            if (len(fields) > 8 or len(set(names)) != len(names)
+                    or any(not re.fullmatch(r"[a-z][a-z0-9_-]{0,31}", key) for key in names)
+                    or any(kind not in ("email", "text", "tel", "checkbox", "select", "textarea") for kind, _ in fields)):
+                self.issue("contact-fields", "Use up to eight supported fields with unique simple names", "error")
         if self.tags["base"]:
             self.issue("base", "Resolve relative paths before removing the base element")
         if not self.lang:

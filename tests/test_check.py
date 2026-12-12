@@ -48,6 +48,16 @@ class ExportChecks(unittest.TestCase):
         self.assertEqual(report["pages"], 2)
         return {row["code"] for row in report["findings"]}
 
+    def test_documented_contact_form(self):
+        guide = ROOT / "skills/website-html-authoring/references/components.md"
+        example = guide.read_text().split("## Pineapple contact forms")[1].split("```html")[1].split("```")[0]
+        self.change("</main>", example + "</main>")
+        self.assertEqual(self.findings(expected=0), {"contact-delivery"})
+        self.change('method="post"', 'action="/elsewhere"')
+        self.change('type="email"', 'type="password"')
+        self.change('type="submit"', 'type="button"')
+        self.assertTrue({"contact-target", "contact-fields", "contact-email", "contact-submit"} <= self.findings())
+
     def test_clean_export(self):
         self.assertFalse(self.findings("--strict", expected=0))
 
