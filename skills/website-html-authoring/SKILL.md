@@ -1,6 +1,6 @@
 ---
 name: website-html-authoring
-description: Build or refine a consistent, responsive, multi-page website for standalone HTML export, including Pineapple Builder imports. Use when generating pages, shared navigation, typography, reusable components, media and per-page SEO. Works with plain HTML or a framework that produces static HTML.
+description: Build or refine a consistent, responsive, multi-page website for standalone HTML export, including Pineapple Builder imports. Use when generating pages, shared navigation, typography, reusable components, media, tracking goals, embeds and per-page SEO. Works with plain HTML or a framework that produces static HTML.
 ---
 
 # Author a site that survives HTML export
@@ -29,6 +29,10 @@ Put unique heroes and page-specific calls to action inside `main`. A tool that s
 - Keep each heading, paragraph, list item and caption as a natural text unit. A phrase can contain `strong`, `em`, `mark` or a link. Avoid separately positioned words, unnecessary wrapper spans, manual line breaks for layout and text baked into images.
 - Use heading levels for the document outline. Control appearance with shared styles. Keep link destinations and button labels separate from adjacent copy.
 - Follow [component decisions](references/components.md) for links, buttons, icons, menus, forms, maps, galleries, carousels and moving strips. Prefer semantic HTML with a useful script-free state. Keep runtime dependencies out of the export unless the target supports them.
+
+## Plan tracking and embeds
+
+Identify the main outcome and the steps leading to it. For Pineapple, use `<a href="/booking/" data-umami-event="book_demo">Book a demo</a>` for a tracked link. Use the same attribute on a working button or summary. Keep exact existing names including case and plus signs. Use the public path for page visits. A click alone cannot confirm a form submission. For a trusted widget, use a `div` with the provider HTML escaped once in `data-pb-embed` and a visible fallback link. Follow [tracking and embeds](references/components.md#tracking-and-embeds) before exporting. Pass each agreed event to the checker with `--expect-event`. Tagging does not save a goal or enable analytics. Carry existing names across redesigns and translations. List the exact event names, public page paths and intended goal names at handoff. Record any missing analytics connection or provider confirmation. Never include customer data, secrets or a second analytics script.
 
 ## Design for the space available
 

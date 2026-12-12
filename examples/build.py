@@ -15,6 +15,7 @@ PAGES = [
         "A neighbourhood print studio in Bristol. Join a small group, learn a process by hand and take your own prints home.",
         "Explore workshops",
         "/workshops/",
+        "explore_workshops",
         "studio.png",
         "A set of overlapping orange and green paper folds",
     ),
@@ -27,6 +28,7 @@ PAGES = [
         "Cut your first lino block on Saturday or fold a single sheet into a book on Sunday. We provide paper, tools and ink.",
         "Compare sessions",
         "#sessions",
+        "compare_sessions",
         "sessions.png",
         "A geometric arrangement of folded green and orange sheets",
     ),
@@ -84,6 +86,7 @@ def build():
         intro,
         action,
         href,
+        event,
         image,
         alt,
     ) in PAGES:
@@ -129,14 +132,14 @@ def build():
         <p class="kicker">Bristol / {label}</p>
         <h1>{heading}</h1>
         <p>{intro}</p>
-        <a class="btn" href="{href}">{action}
+        <a class="btn" href="{href}" data-umami-event="{event}">{action}
           <svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M3 10h14m-6-6 6 6-6 6"/></svg>
         </a>
       </div>
       <img src="/images/{image}" width="1200" height="630" alt="{alt}">
     </section>{sessions}
   </main>
-  <footer><div class="wrap bar">Foldroom · Bristol <a href="mailto:studio@foldroom.example">Email the studio</a></div></footer>
+  <footer><div class="wrap bar">Foldroom · Bristol <a data-umami-event="email_studio" href="mailto:studio@foldroom.example">Email the studio</a></div></footer>
 </body>
 </html>
 """

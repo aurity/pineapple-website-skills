@@ -31,9 +31,37 @@ Keep an optional leading or trailing icon beside a real text label. Hide decorat
 </a>
 ```
 
+## Tracking and embeds
+
+Check that the destination HTML editor has **Click tracking** and **Add embed**. Older builds keep imported HTML inert. Preserve useful links and describe any missing support.
+
+| Intended measurement | What to export | What to set in Pineapple |
+| --- | --- | --- |
+| Visit to a pricing or confirmation page | A real public route. The site tracker handles visits. | Page visit goal using the final path, such as `/pricing` or `/`. Omit domain, query and fragment. |
+| Call, email, booking link or linked image/card | Put `data-umami-event="book_demo"` on the actual `a href`, `button` or `summary`. | Click tracking → Event name. Add an Event goal with the identical name when this is a conversion. |
+| Successful form, booking or purchase | Use a verified provider confirmation or a dedicated return page reached after success. | Verify delivery separately. A visit counts visits, including reloads. A submit click only records intent. |
+
+```html
+<a href="/booking/" class="btn" data-umami-event="book_demo">Book a demo</a>
+<details><summary data-umami-event="pricing_details">Compare plans</summary>…</details>
+```
+
+Use short names like `book_demo` up to 50 characters. Start with an ASCII letter. Use letters, digits, underscores, dots, plus signs, dashes or spaces. Preserve literal plus signs in names like `AI+Generation`. Repeat the name for a shared outcome or use distinct names to compare placements. Keep the homepage header and footer authoritative. Omit tracking from routine navigation unless requested. Never attach field values, email addresses, URLs or extra event properties. Tagging records events on published pages with active Pineapple Umami analytics. It does not create saved goals. Use **Add goal** in Properties or **Analytics → Goals** once per desired goal, only when authorized.
+
+For a hosted form or widget, prefer a direct HTTPS fallback link. To add a trusted provider snippet in place, use Section → Add embed, or HTML-escape the complete snippet once in `data-pb-embed`. Set a descriptive title and a height of 1–5000 pixels (default 400). Keep the fallback visible.
+
+```html
+<div aria-label="Book a demo" data-pb-height="600"
+     data-pb-embed="&lt;iframe title=&quot;Book a demo&quot; src=&quot;https://forms.example/demo&quot; width=&quot;100%&quot; height=&quot;600&quot;&gt;&lt;/iframe&gt;">
+  <a href="https://forms.example/demo" data-umami-event="open_booking">Open booking separately</a>
+</div>
+```
+
+Replace example addresses with verified provider URLs. Widgets run only on eligible published paid pages without password protection. Inline and HTTPS scripts, HTTPS form actions and nested HTTPS frames run in the widget's sandbox. Storage, popups, access to the parent page, third-party cookies and provider embedding policies can limit compatibility. Verify the actual integration. Site-wide scripts belong in website custom code settings. The page tracker cannot observe clicks or submissions inside a separate widget.
+
 ## Plan for a script-free page
 
-For Pineapple standalone HTML, plan for scripts, nested frames and form submissions to be unavailable. A visual match alone cannot verify an integration. Confirm supported native alternatives in the target version. Do not add private editor attributes or promise automatic conversion.
+Outside explicit embeds, Pineapple standalone HTML disables imported scripts, nested frames and form submissions. A visual match alone cannot verify an integration. Confirm supported native alternatives in the target version. Do not add private editor attributes or promise automatic conversion.
 
 | Component | Useful fallback | Check before launch |
 | --- | --- | --- |
