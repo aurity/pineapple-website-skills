@@ -87,6 +87,10 @@ class ExportChecks(unittest.TestCase):
         self.assertTrue({"event-duplicate", "event-removed", "missing-event"} <= codes)
         self.assertFalse({"first", "last", "removed"}.intersection(row["event"] for row in self.events))
 
+    def test_detects_duplicate_tracker_without_running_it(self):
+        self.change("</main>", '<script data-website-id="old" src="https://analytics.pineapplebuilder.com/script.js"></script></main>')
+        self.assertIn("duplicate-tracker", self.findings(expected=0))
+
     def test_missing_metadata_and_media(self):
         self.change('name="description"', 'name="removed"')
         self.change('alt="A geometric', 'data-old="A geometric')

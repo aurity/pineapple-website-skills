@@ -33,7 +33,7 @@ Keep an optional leading or trailing icon beside a real text label. Hide decorat
 
 ## Tracking and embeds
 
-Check that the destination HTML editor has **Click tracking** and **Add embed**. Older builds keep imported HTML inert. Preserve useful links and describe any missing support.
+Check that the destination HTML editor has **Click tracking** and **Add embed**. Confirm that the destination serves HTML directly. Older builds can strip scripts and frames or keep them inert. Preserve useful links and describe any missing support.
 
 | Intended measurement | What to export | What to set in Pineapple |
 | --- | --- | --- |
@@ -48,7 +48,7 @@ Check that the destination HTML editor has **Click tracking** and **Add embed**.
 
 Use short names like `book_demo` up to 50 characters. Start with an ASCII letter. Use letters, digits, underscores, dots, plus signs, dashes or spaces. Preserve literal plus signs in names like `AI+Generation`. Repeat the name for a shared outcome or use distinct names to compare placements. Keep the homepage header and footer authoritative. Omit tracking from routine navigation unless requested. Never attach field values, email addresses, URLs or extra event properties. Tagging records events on published pages with active Pineapple Umami analytics. It does not create saved goals. Use **Add goal** in Properties or **Analytics → Goals** once per desired goal, only when authorized.
 
-For a hosted form or widget, prefer a direct HTTPS fallback link. To add a trusted provider snippet in place, use Section → Add embed, or HTML-escape the complete snippet once in `data-pb-embed`. Set a descriptive title and a height of 1–5000 pixels (default 400). Keep the fallback visible.
+For a hosted form or widget, prefer a direct HTTPS fallback link. For a trusted provider snippet that should run in its own sandbox, use Section → Add embed, or HTML-escape the complete snippet once in `data-pb-embed`. Set a descriptive title and a height of 1–5000 pixels (default 400). Keep the fallback visible.
 
 ```html
 <div aria-label="Book a demo" data-pb-height="600"
@@ -57,11 +57,13 @@ For a hosted form or widget, prefer a direct HTTPS fallback link. To add a trust
 </div>
 ```
 
-Replace example addresses with verified provider URLs. Widgets run only on eligible published paid pages without password protection. Inline and HTTPS scripts, HTTPS form actions and nested HTTPS frames run in the widget's sandbox. Storage, popups, access to the parent page, third-party cookies and provider embedding policies can limit compatibility. Verify the actual integration. Site-wide scripts belong in website custom code settings. The page tracker cannot observe clicks or submissions inside a separate widget.
+Replace example addresses with verified provider URLs. This optional sandbox runs only on eligible published paid pages without password protection. Inline and HTTPS scripts, HTTPS form actions and nested HTTPS frames run in the widget's sandbox. Storage, popups, access to the parent page, third-party cookies and provider embedding policies can limit compatibility. Verify the actual integration. Site-wide scripts belong in website custom code settings. The page tracker cannot observe clicks or submissions inside a separate widget.
 
-## Plan for a script-free page
+## Check scripts, forms and fallbacks
 
-Outside explicit embeds, Pineapple standalone HTML disables imported scripts, nested frames and form submissions. A visual match alone cannot verify an integration. Confirm supported native alternatives in the target version. Do not add private editor attributes or promise automatic conversion.
+On Pineapple builds that publish HTML directly, trusted inline scripts, hosted scripts, ordinary form destinations and provider iframes can run in the published document. The editor and draft preview keep scripts disabled. Use HTTPS for external scripts. The media picker does not upload local JavaScript. Keep one analytics installation per site. Do not copy a previous tracker into the page or add a second listener for tagged clicks.
+
+Use an ordinary form with a verified action when it should submit directly. Confirm success through the destination service. For widgets that need storage or access to the page, verify the provider's ordinary integration instructions and get approval before including trusted code. Review every script, form action and frame source before publishing. Test the real interaction on an authorized test site. Keep fallback content available without JavaScript.
 
 | Component | Useful fallback | Check before launch |
 | --- | --- | --- |

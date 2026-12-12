@@ -92,7 +92,7 @@ class Page(HTMLParser):
                 self.issue("event-removed", "Import removes controls inside data-pb-frame-only", "error")
             elif any(t == "section" and "data-pb-draft" in attrs for t, attrs, _ in self.stack):
                 self.issue("event-draft", "Draft sections cannot send published clicks")
-            elif a.get("aria-disabled") == "true" or (tag == "button" and "disabled" in a):
+            elif a.get("aria-disabled", "").lower() == "true" or (tag == "button" and "disabled" in a):
                 self.issue("event-disabled", "Disabled controls cannot send clicks")
             else:
                 self.events.append({"file": self.file, "line": self.getpos()[0], "event": event})
@@ -175,7 +175,9 @@ class Page(HTMLParser):
         if (tag == "script" and a.get("type", "").lower() != "application/ld+json") or any(
             key.startswith("on") for key in a
         ):
-            self.issue("script", "Check the export without scripts")
+            self.issue("script", "Review trusted code before publishing and verify the fallback without scripts")
+            if tag == "script" and ("data-website-id" in a or "analytics.pineapplebuilder.com/script.js" in a.get("src", "")):
+                self.issue("duplicate-tracker", "Check for a second tracker before enabling Pineapple analytics")
         if tag in ("form", "iframe", "object", "embed"):
             self.issue("integration", f"Verify or replace <{tag}> for the destination")
         if tag == "button" and "type" not in a:
