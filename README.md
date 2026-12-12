@@ -1,0 +1,86 @@
+# Pineapple Website Skills
+
+Three reusable skills for AI assistants that build and check websites before HTML import into [Pineapple Builder](https://www.pineapplebuilder.com/). Use them together for a new site or run a preflight on an existing export. The checker runs locally without a Pineapple account.
+
+[Download the skills and example](https://github.com/aurity/pineapple-website-skills/archive/refs/heads/main.zip) · [Run the checker](#run-the-checker) · [MIT license](LICENSE)
+
+| Skill | What it helps you do |
+| --- | --- |
+| [Website HTML authoring](skills/website-html-authoring/SKILL.md) | Reuse navigation, footers, typography and components. Deliver responsive pages with complete SEO and media. |
+| [Website color system](skills/website-color-system/SKILL.md) | Start with about eight named color roles, reconcile similar shades and verify site-wide theme edits. |
+| [Website HTML preflight](skills/website-html-preflight/SKILL.md) | Audit every route, identify issues, fix shared sources and retest before importing. |
+
+## Give your assistant the skills
+
+Download and unzip this repository. Copy the three **folders inside** `skills/` into the location for your project. Keep their references and scripts alongside each `SKILL.md`. Review any existing folders with the same names before replacing them.
+
+- [Codex](https://learn.chatgpt.com/docs/build-skills) uses `.agents/skills/` in the project.
+- [Claude Code](https://code.claude.com/docs/en/skills) uses `.claude/skills/` in the project.
+- For other assistants that accept files or pasted instructions, provide the relevant `SKILL.md` files and the [component guide](skills/website-html-authoring/references/components.md) and [export checklist](skills/website-html-authoring/references/export.md). If the assistant cannot run code, run the checker locally and share a redacted report.
+
+### Build a site
+
+> Use website-html-authoring and website-color-system to build the pages in my brief. Share the header, footer, type scale and palette. Export complete HTML and assets for each route. Run website-html-preflight, fix the issues you can verify and retest. Return the export and list anything that needs a decision or a connection. Stop before import or publication.
+
+### Audit an existing export
+
+> Use website-html-preflight on my exported folder. Check every page against the homepage and its own template. Show broken links and missing images first. Use website-color-system to propose which shades to merge, with their current uses. Keep my files unchanged and tell me what you could actually test.
+
+## Run the checker
+
+From the repository root, try the included two-page site using Python 3.10 or newer. The static check uses only the standard library.
+
+```sh
+python3 skills/website-html-preflight/scripts/check_site.py examples/foldroom --origin https://foldroom.example --strict
+```
+
+Expected result is `2 pages, 0 findings`. Replace `examples/foldroom` with the folder containing your exported pages and assets. Replace the example origin with your own HTTPS origin or omit the flag if unknown. The checker reads files without changing them.
+
+| Option | Effect |
+| --- | --- |
+| `--origin https://your-site.example` | Resolve absolute URLs on this origin against the local export. Verify any deliberately excluded routes separately. |
+| `--json` | Return individual findings by file, level, code and detail. |
+| `--strict` | Fail on review items as well as errors. |
+| `--browser` | Also render every page in offline Chromium at 390, 1024 and 1440 pixels. |
+
+Errors include broken local references and missing required page information. Review items include possible design drift and dependencies on scripts. Check each finding in context. Exit codes are 0 for a passing run, 1 for findings that fail the run and 2 for setup or usage errors.
+
+### Optional browser check
+
+These commands use a local Python environment on macOS or Linux. Installation needs internet access. Rendering uses local files with site scripts disabled and inline styles enabled.
+
+```sh
+python3 -m venv .venv
+.venv/bin/python -m pip install playwright
+.venv/bin/python -m playwright install --only-shell chromium
+.venv/bin/python skills/website-html-preflight/scripts/check_site.py examples/foldroom --origin https://foldroom.example --browser --strict
+```
+
+The browser pass checks for horizontal overflow, missing local images and empty content. It compares selected text styles and root color variables with the homepage. The checker does not merge colors or change a website.
+
+**Before launch**, review keyboard and touch interactions, contrast, hosted media, integrations and actual theme edits on a draft. Verify the public page's own title, description, canonical URL and share image. Metadata inside an embedded document may be invisible to the outer page. A clean local report leaves these checks open.
+
+## Try the example
+
+![Foldroom example with shared navigation, a workshop link and geometric print artwork](examples/preview.png)
+
+[Foldroom](examples/foldroom/index.html) is a fictional studio with a [workshops page](examples/foldroom/workshops/index.html). Both pages share [one template and palette](examples/build.py). Each has its own social image and metadata. Replace the reserved example domain and contact details before adapting it.
+
+```sh
+python3 -m http.server 8000 --bind 127.0.0.1 --directory examples/foldroom
+```
+
+Open [the local example](http://127.0.0.1:8000/) and follow the Workshops link. To practice, change the primary color in a copy of the template, regenerate both pages and verify the change on both routes.
+
+## Contribute
+
+Use fictional examples and original assets. Keep private exports and reports out of issues and pull requests. For a new component, describe its HTML, fallback when scripts are disabled, and what to verify after import. Add a regression test for new checker behavior.
+
+```sh
+python3 examples/build.py
+python3 -m unittest discover -s tests -v
+# Include the browser regression after the optional setup
+RUN_BROWSER=1 .venv/bin/python -m unittest discover -s tests -v
+```
+
+Released under the [MIT license](LICENSE).

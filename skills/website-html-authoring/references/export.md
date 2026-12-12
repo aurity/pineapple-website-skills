@@ -1,0 +1,43 @@
+# Export checklist
+
+## Identity of every page
+
+Prepare a page inventory with the route, purpose, unique title, description, H1, canonical URL, share image, required files and pending integrations. Check each route, including deep links. Use the correct language. Keep titles recognizable and descriptions specific to the content. Avoid repeating the homepage metadata across the site.
+
+```html
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Weekend print workshops | Foldroom</title>
+  <meta name="description" content="Compare two weekend print workshops and see what to bring for your first session.">
+  <link rel="canonical" href="https://foldroom.example/workshops/">
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="Weekend print workshops | Foldroom">
+  <meta property="og:description" content="Compare two weekend print workshops and see what to bring for your first session.">
+  <meta property="og:url" content="https://foldroom.example/workshops/">
+  <meta property="og:image" content="https://foldroom.example/images/workshops.png">
+  <meta property="og:image:alt" content="Two overlapping folded sheets in warm orange and dark ink">
+  <meta name="twitter:card" content="summary_large_image">
+</head>
+```
+
+Replace example domains with confirmed public HTTPS URLs. If the destination is unknown, supply the proposed paths and image files and mark final URLs pending. Keep staging domains, temporary download URLs and local paths out of production metadata. Check indexing directives deliberately. Preserve intended exclusions, redirects, language alternates and query or fragment behavior.
+
+Include the actual share image, commonly a 1200 × 630 PNG or JPEG. Keep the main subject clear when cropped. Use a suitable site-wide default only if it represents the page. Verify image accessibility without a login after upload. Confirm all metadata on the **outer page** in the destination and in its served HTML. An embedded document's head may never reach crawlers. Replacing an HTML draft may preserve earlier SEO settings. Check them separately.
+
+## Images and media
+
+- Supply each file used by HTML, responsive sources, icons, video posters and CSS backgrounds. Include fonts you can redistribute, or use reliable HTTPS sources with fallbacks. Check usage rights. Give each distinct local file a unique, stable basename so file pickers can resolve it unambiguously.
+- Use `img` or `picture` for content images. Provide useful alt text, or empty alt for decoration. Give intrinsic width and height, preserve aspect ratio and use responsive sizes. Optimize file sizes. Keep the prominent first image available immediately and lazy-load offscreen imagery when appropriate.
+- Preserve deliberate crops. Check faces, labels, text overlays and contrast at every width. Keep essential text in HTML. Prefer the same file for repeated assets. Confirm whether the destination reuses uploads.
+- Verify the actual files on disk, including letter case. A URL in metadata does not supply a missing image. Keep a list of hosted assets that require an online check.
+
+## Handoff
+
+Provide a clean folder with `index.html`, inner pages in their final route structure and referenced assets. Inline shared CSS during export if local linked stylesheets cannot be imported. Export one complete document per route. Never include credentials, unpublished source material, analytics exports, dependencies or build caches.
+
+Check page and asset links from nested routes. Map internal links to the intended website rather than a source or preview host. Explicitly handle folder landings, redirects, special routes such as 404s and sitemaps, and any links pointing to excluded pages. Keep a record of which pages should be imported and which are supplied for reference.
+
+Test a draft or disposable copy first. Verify shared navigation, footer, typography, palette, links and SEO after reopening. Keep changes to existing live pages or site-wide settings within the user's authorization.

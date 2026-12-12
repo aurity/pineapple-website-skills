@@ -1,0 +1,122 @@
+"""Optional script-free Chromium pass over local files only."""
+
+from urllib.parse import quote, unquote, urlsplit
+
+WIDTHS = (390, 1024, 1440)
+HOST = "https://export.invalid"
+POLICY = (
+    "default-src 'none'; script-src 'none'; style-src 'unsafe-inline'; "
+    "img-src https: data:; font-src https: data:; media-src https: data:; "
+    "base-uri 'none'; form-action 'none'; frame-src 'none'"
+)
+
+MEASURE = """async () => {
+  const all = [...document.images]
+  await Promise.all(all.map(img => {
+    img.loading = 'eager'
+    return img.decode().catch(() => {})
+  }))
+  await document.fonts.ready
+  const root = document.documentElement
+  const visible = e => e && e.getClientRects().length && getComputedStyle(e).visibility !== 'hidden'
+  const style = getComputedStyle(root)
+  const colors = Object.fromEntries([...style].filter(k => k.startsWith('--'))
+      .map(k => [k, style.getPropertyValue(k).trim()])
+      .filter(([,v]) => CSS.supports('color', v)))
+  const type = {}
+  for (const key of ['body', 'h1', 'main p', 'header nav a', 'footer']) {
+    const e = [...document.querySelectorAll(key)].find(visible)
+    if (!e) continue
+    const s = getComputedStyle(e)
+    type[key] = [s.fontFamily, s.fontSize, s.fontWeight, s.lineHeight]
+  }
+  return {
+    overflow: root.scrollWidth - root.clientWidth,
+    broken: all.filter(img => !img.naturalWidth && !/^(https?:)?\\/\\//i.test(img.getAttribute('src') || '')).length,
+    empty: !document.body.innerText.trim(),
+    hiddenHeading: document.querySelector('h1') && ![...document.querySelectorAll('h1')].some(visible),
+    colors, type
+  }
+}"""
+
+
+def render(files, pages, origin):
+    try:
+        from playwright.sync_api import Error, sync_playwright
+    except ImportError as exc:
+        raise RuntimeError("Browser checks require Playwright for Python and Chromium") from exc
+
+    def serve(route):
+        u = urlsplit(route.request.url)
+        key = unquote(u.path).lstrip("/")
+        if f"{u.scheme}://{u.netloc}" not in (HOST, origin) or key not in files:
+            return route.abort()
+        path = files[key]
+        if route.request.resource_type == "document":
+            if key not in pages or route.request.frame.parent_frame:
+                return route.abort()
+            return route.fulfill(
+                path=path,
+                content_type="text/html; charset=utf-8",
+                headers={
+                    "Content-Security-Policy": POLICY,
+                    "X-DNS-Prefetch-Control": "off",
+                },
+            )
+        if route.request.resource_type in ("image", "media", "font"):
+            return route.fulfill(path=path, headers={"Access-Control-Allow-Origin": "*"})
+        route.abort()
+
+    base = {}
+    try:
+        with sync_playwright() as pw:
+            browser = pw.chromium.launch()
+            context = browser.new_context(
+                java_script_enabled=False, service_workers="block", offline=True
+            )
+            context.route("**/*", serve)
+            for item in sorted(pages.values(), key=lambda p: p.route != "/"):
+                page = context.new_page()
+                page.set_default_timeout(10000)
+                try:
+                    for width in WIDTHS:
+                        page.set_viewport_size({"width": width, "height": 900})
+                        if page.url == "about:blank":
+                            page.goto(HOST + "/" + quote(item.file), wait_until="load")
+                        result = page.evaluate(MEASURE)
+                        if result["overflow"] > 1:
+                            item.issue("overflow", f"Horizontal overflow at {width}px", "error")
+                        if result["broken"]:
+                            item.issue(
+                                "image-decode",
+                                f"Check {result['broken']} local image(s) at {width}px",
+                                "error",
+                            )
+                        if result["empty"]:
+                            item.issue("empty", f"No visible body text at {width}px", "error")
+                        if result["hiddenHeading"]:
+                            item.issue("heading-hidden", f"Check hidden H1 at {width}px")
+                        if item.route == "/":
+                            base[width] = result
+                        elif width in base:
+                            if result["colors"] != base[width]["colors"]:
+                                item.issue(
+                                    "palette-drift",
+                                    "Root color variables differ from the homepage",
+                                )
+                            for selector, values in result["type"].items():
+                                if (
+                                    selector in base[width]["type"]
+                                    and base[width]["type"][selector] != values
+                                ):
+                                    item.issue(
+                                        "type-drift",
+                                        f"Compare {selector} with the homepage at {width}px",
+                                    )
+                except Error:
+                    item.issue("render", "Could not complete browser checks", "error")
+                finally:
+                    page.close()
+            browser.close()
+    except Error as exc:
+        raise RuntimeError("Chromium unavailable. Install the Playwright Chromium browser.") from exc
