@@ -48,6 +48,16 @@ class ExportChecks(unittest.TestCase):
         self.assertEqual(report["pages"], 2)
         return {row["code"] for row in report["findings"]}
 
+    def test_video_controls(self):
+        self.change("</main>", '<video controls src="https://media.example.org/tour.mp4"></video></main>')
+        self.assertEqual(self.findings(expected=0), {"external"})
+        self.change("<video controls", "<video")
+        self.assertIn("video-controls", self.findings())
+        self.change("<video ", "<video autoplay ")
+        self.assertIn("video-autoplay", self.findings())
+        self.change("<video autoplay", "<video autoplay muted playsinline controls")
+        self.assertEqual(self.findings(expected=0), {"external"})
+
     def test_map_link(self):
         self.change(
             "</main>",
