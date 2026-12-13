@@ -77,6 +77,10 @@ python3 -m http.server 8000 --bind 127.0.0.1 --directory examples/foldroom
 
 Open [the local example](http://127.0.0.1:8000/) and follow the Workshops link. To practice, change the primary color in a copy of the template, regenerate both pages and verify the change on both routes.
 
+## Google Maps
+
+For a map on a Pineapple HTML page, use the [location link and import checklist](skills/website-html-authoring/references/components.md#google-maps-in-pineapple-html-pages). Supporting paid sites display the interactive map. The address link works independently. Never supply an API key in exported HTML.
+
 ## Contribute
 
 Use fictional examples and original assets. Keep private exports and reports out of issues and pull requests. For a new component, describe its HTML, fallback when scripts are disabled, and what to verify after import. Add a regression test for new checker behavior.

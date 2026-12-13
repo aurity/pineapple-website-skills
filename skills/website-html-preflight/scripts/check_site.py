@@ -8,7 +8,7 @@ import sys
 from collections import Counter, defaultdict
 from html.parser import HTMLParser
 from pathlib import Path, PurePosixPath
-from urllib.parse import unquote, urljoin, urlsplit
+from urllib.parse import parse_qs, unquote, urljoin, urlsplit
 
 LOCAL = "https://export.invalid"
 VOID = {
@@ -143,6 +143,39 @@ class Page(HTMLParser):
             if a["id"] in self.ids:
                 self.issue("duplicate-id", a["id"], "error")
             self.ids.add(a["id"])
+        if any("data-pb-map" in attrs for _, attrs, _ in self.stack):
+            self.issue("map-label", "Keep only plain text in a map link", "error")
+        if "data-pb-map" in a:
+            location = a["data-pb-map"]
+            if tag != "a" or not location or len(location) > 512:
+                self.issue("map-location", "Use a map link with a verified address", "error")
+            try:
+                href = urlsplit(a.get("href", ""))
+            except ValueError:
+                href = urlsplit("")
+            params = parse_qs(href.query, keep_blank_values=True)
+            if not (
+                href.scheme == "https"
+                and href.netloc == "www.google.com"
+                and href.path.rstrip("/") == "/maps/search"
+                and params.get("api") == ["1"]
+                and params.get("query") == [location]
+            ):
+                self.issue("map-link", "Match the Google Maps search link to the map address", "error")
+            if a.get("data-map-type", "roadmap") not in ("roadmap", "satellite"):
+                self.issue("map-type", "Choose roadmap or satellite", "error")
+            for field, lo, hi in (("data-zoom", 0, 21), ("data-map-height", 200, 1600)):
+                value = a.get(field)
+                if value is not None and not (
+                    re.fullmatch(r"[0-9]{1,4}", value) and lo <= int(value) <= hi
+                ):
+                    self.issue("map-size", f"Use {lo}–{hi} for {field}", "error")
+        for attr in ("href", "src"):
+            url = a.get(attr, "")
+            if re.search(r"google(?:apis)?\.com/maps", url, re.I) and "key" in parse_qs(
+                url.partition("?")[2]
+            ):
+                self.issue("map-key", "Remove the Google Maps API key before export", "error")
         if tag == "a" and "href" in a:
             self.refs.append(("link", a["href"]))
         if tag == "a" and "href" not in a and not a.get("id"):
@@ -212,6 +245,8 @@ class Page(HTMLParser):
             self.title = text
         if tag == "h1":
             self.heading = text
+        if "data-pb-map" in a and not text:
+            self.issue("map-label", "Keep the address visible as text", "error")
         if tag in ("a", "button"):
             label = a.get("aria-label") or text or a.get("aria-labelledby")
             if not label:

@@ -49,6 +49,21 @@ class ExportChecks(unittest.TestCase):
         self.events = report["events"]
         return {row["code"] for row in report["findings"]}
 
+    def test_map_link(self):
+        self.change(
+            "</main>",
+            '<a data-pb-map="Bristol" data-zoom="0" '
+            'href="https://www.google.com/maps/search/?api=1&amp;query=Bristol">Bristol</a></main>',
+        )
+        self.assertEqual(self.findings(expected=0), {"external"})
+        self.change('data-zoom="0"', 'data-zoom="22" data-map-type="invalid"')
+        self.change('query=Bristol', 'query=Paris&amp;key=unsafe')
+        self.assertTrue({"map-link", "map-type", "map-size", "map-key"} <= self.findings())
+
+    def test_map_invalid_link_and_label(self):
+        self.change("</main>", '<a data-pb-map="Oslo" href="https://[broken"></a></main>')
+        self.assertTrue({"map-link", "map-label", "invalid-url"} <= self.findings())
+
     def test_clean_export(self):
         self.assertFalse(self.findings("--strict", expected=0))
 
