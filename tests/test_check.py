@@ -77,6 +77,12 @@ class ExportChecks(unittest.TestCase):
         self.assertTrue({"missing-event", "event-draft", "event-disabled"} <= self.findings("--expect-event", "draft"))
         self.assertFalse({"draft", "off"}.intersection(row["event"] for row in self.events))
 
+    def test_trailing_space_cannot_satisfy_an_exact_runtime_event_name(self):
+        self.change('data-umami-event="compare_sessions"', 'data-umami-event="compare_sessions "')
+        codes = self.findings("--expect-event", "compare_sessions ", "--expect-event", "compare_sessions")
+        self.assertTrue({"event-whitespace", "missing-event"} <= codes)
+        self.assertFalse(any(row["event"].startswith("compare_sessions") for row in self.events))
+
     def test_ambiguous_or_removed_controls_cannot_satisfy_required_events(self):
         self.change(
             "</main>",

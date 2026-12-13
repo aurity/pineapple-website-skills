@@ -19,7 +19,7 @@ From this skill's directory, use Python 3.10 or newer. Replace the path and exam
 python3 scripts/check_site.py /path/to/export --origin https://studio.example
 ```
 
-- Pass `--expect-event book_demo` once per agreed event, repeating the flag for additional names. Match exact spelling, including case and literal plus signs. Compare the locations in the JSON report with the intended controls. One matching event anywhere passes the name check.
+- Pass `--expect-event book_demo` once per agreed event, repeating the flag for additional names. Match exact spelling, including case and literal plus signs. Remove trailing spaces from tags because the live tracker trims them. Compare the locations in the JSON report with the intended controls. One matching event anywhere passes the name check.
 - Use `--json` for individual findings with file, level, code and detail. Keep potentially sensitive filenames and URLs private.
 - Use `--browser` if Python Playwright and its Chromium browser are available. The checker renders local files offline with site JavaScript disabled and inline CSS at 390, 1024 and 1440 pixels. Check linked stylesheets, hosted fonts and images separately. If the browser fails, run the static check and record the gap.
 - Exit 0 means no errors, 1 means errors were found or `--strict` rejected review items, and 2 means a usage or setup failure. Read the report even on exit 0.

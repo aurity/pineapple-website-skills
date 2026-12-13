@@ -88,6 +88,8 @@ class Page(HTMLParser):
                 self.issue("event-target", "Tag the link, button or summary that gets clicked", "error")
             elif not re.fullmatch(r"[A-Za-z][A-Za-z0-9_.+ -]{0,49}", names[0] or ""):
                 self.issue("event-name", "Use a static name starting with a letter, up to 50 characters", "error")
+            elif names[0] != event:
+                self.issue("event-whitespace", "Remove trailing spaces; the live tracker trims event names", "error")
             elif "data-pb-frame-only" in a or any("data-pb-frame-only" in props for _, props, _ in self.stack):
                 self.issue("event-removed", "Import removes controls inside data-pb-frame-only", "error")
             elif any(t == "section" and "data-pb-draft" in attrs for t, attrs, _ in self.stack):
