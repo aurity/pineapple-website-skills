@@ -31,9 +31,39 @@ Keep an optional leading or trailing icon beside a real text label. Hide decorat
 </a>
 ```
 
-## Plan for a script-free page
+## Tracking and embeds
 
-For Pineapple standalone HTML, plan for scripts, nested frames and form submissions to be unavailable. A visual match alone cannot verify an integration. Confirm supported native alternatives in the target version. Do not add private editor attributes or promise automatic conversion.
+Check that the destination HTML editor has **Click tracking** and **Add embed**. Confirm that the destination serves HTML directly. Older builds can strip scripts and frames or keep them inert. Preserve useful links and describe any missing support.
+
+| Intended measurement | What to export | What to set in Pineapple |
+| --- | --- | --- |
+| Visit to a pricing or confirmation page | A real public route. The site tracker handles visits. | Page visit goal using the final path, such as `/pricing` or `/`. Omit domain, query and fragment. |
+| Call, email, booking link or linked image/card | Put `data-umami-event="book_demo"` on the actual `a href`, `button` or `summary`. | Click tracking → Event name. Add an Event goal with the identical name when this is a conversion. |
+| Successful form, booking or purchase | Use a verified provider confirmation or a dedicated return page reached after success. | Verify delivery separately. A visit counts visits, including reloads. A submit click only records intent. |
+
+```html
+<a href="/booking/" class="btn" data-umami-event="book_demo">Book a demo</a>
+<details><summary data-umami-event="pricing_details">Compare plans</summary>…</details>
+```
+
+Use short names like `book_demo` up to 50 characters. Start with an ASCII letter. Use letters, digits, underscores, dots, plus signs, dashes or spaces. Preserve literal plus signs in names like `AI+Generation`. Repeat the name for a shared outcome or use distinct names to compare placements. Keep the homepage header and footer authoritative. Omit tracking from routine navigation unless requested. Never attach field values, email addresses, URLs or extra event properties. Tagging records events on public pages with active Pineapple Umami analytics. Password-protected pages omit click tags and isolated widgets. It does not create saved goals. Use **Add goal** in Properties or **Analytics → Goals** once per desired goal, only when authorized.
+
+For a hosted form or widget, prefer a direct HTTPS fallback link. For a trusted provider snippet that should run in its own sandbox, use Section → Add embed, or HTML-escape the complete snippet once in `data-pb-embed`. Set a descriptive title and a height of 1–5000 pixels (default 400). Keep the fallback visible.
+
+```html
+<div aria-label="Book a demo" data-pb-height="600"
+     data-pb-embed="&lt;iframe title=&quot;Book a demo&quot; src=&quot;https://forms.example/demo&quot; width=&quot;100%&quot; height=&quot;600&quot;&gt;&lt;/iframe&gt;">
+  <a href="https://forms.example/demo" data-umami-event="open_booking">Open booking separately</a>
+</div>
+```
+
+Replace example addresses with verified provider URLs. This optional sandbox runs only on eligible published paid pages without password protection. Inline and HTTPS scripts, HTTPS form actions and nested HTTPS frames run in the widget's sandbox. Storage, popups, access to the parent page, third-party cookies and provider embedding policies can limit compatibility. Verify the actual integration. Site-wide scripts belong in website custom code settings. The page tracker cannot observe clicks or submissions inside a separate widget.
+
+## Check scripts, forms and fallbacks
+
+On Pineapple builds that publish HTML directly, trusted inline scripts, hosted scripts, ordinary form destinations and provider iframes can run in the published document. The editor and draft preview keep scripts disabled. On older imports, code can stay disabled until an owner reviews and republishes the page. Never republish just to test a script. Use HTTPS for external scripts. The media picker does not upload local JavaScript. Keep one analytics installation per site. Do not copy a previous tracker into the page or add a second listener for tagged clicks.
+
+Use an ordinary form with a verified action when it should submit directly. Confirm success through the destination service. For widgets that need storage or access to the page, verify the provider's ordinary integration instructions and get approval before including trusted code. Review every script, form action and frame source before publishing. Test the real interaction on an authorized test site. Keep fallback content available without JavaScript.
 
 | Component | Useful fallback | Check before launch |
 | --- | --- | --- |
@@ -49,7 +79,7 @@ If a required workflow cannot function, mark it as a launch blocker. Do not simu
 
 ## Google Maps in Pineapple HTML pages
 
-Use a map only for a verified public destination. Ask for a missing address. Keep an ordinary directions link when that is all the visitor needs. For an inline map on a Pineapple version that supports HTML maps, add this dedicated location link to the relevant section.
+Use a map only for a verified public destination. Ask for a missing address. Keep an ordinary directions link when that is all the visitor needs. Only use inline map markup after confirming **Components → Add Google Maps** is available in the destination HTML editor and the site is eligible. If either check fails or cannot be verified, keep the plain directions link and do not promise an interactive map. On supported destinations, use this dedicated location link:
 
 ```html
 <a data-pb-map="Tower Bridge, London, UK"

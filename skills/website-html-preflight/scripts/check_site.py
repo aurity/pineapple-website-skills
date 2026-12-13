@@ -60,6 +60,7 @@ class Page(HTMLParser):
         self.meta = {}
         self.ids = set()
         self.refs = []
+        self.events = []
         self.landmarks = defaultdict(list)
         self.findings = []
         self.css = []
@@ -78,6 +79,39 @@ class Page(HTMLParser):
                 self.stack.append((tag, {}, []))
             return
         self.tags[tag] += 1
+        if "data-umami-event" in a:
+            event = a["data-umami-event"]
+            names = [value for key, value in attrs if key == "data-umami-event"]
+            if len(names) > 1:
+                self.issue("event-duplicate", "Set only one click event on a control", "error")
+            elif tag not in ("a", "button", "summary") or (tag == "a" and not a.get("href")):
+                self.issue("event-target", "Tag the link, button or summary that gets clicked", "error")
+            elif not re.fullmatch(r"[A-Za-z][A-Za-z0-9_.+ -]{0,49}", names[0] or ""):
+                self.issue("event-name", "Use a static name starting with a letter, up to 50 characters", "error")
+            elif names[0] != event:
+                self.issue("event-whitespace", "Remove trailing spaces; the live tracker trims event names", "error")
+            elif "data-pb-frame-only" in a or any("data-pb-frame-only" in props for _, props, _ in self.stack):
+                self.issue("event-removed", "Import removes controls inside data-pb-frame-only", "error")
+            elif any(t == "section" and "data-pb-draft" in attrs for t, attrs, _ in self.stack):
+                self.issue("event-draft", "Draft sections cannot send published clicks")
+            elif a.get("aria-disabled", "").lower() == "true" or (tag == "button" and "disabled" in a):
+                self.issue("event-disabled", "Disabled controls cannot send clicks")
+            else:
+                self.events.append({"file": self.file, "line": self.getpos()[0], "event": event})
+                if tag == "button" and ("form" in parents or "form" in a):
+                    self.issue("event-intent", "A button click cannot confirm form delivery")
+        if any(key.startswith("data-umami-event-") for key in a):
+            self.issue("event-data", "Remove extra event properties before import", "error")
+        if "data-pb-embed" in a:
+            if tag != "div" or not a["data-pb-embed"]:
+                self.issue("embed-code", "Use a div with an escaped provider snippet", "error")
+            height = a.get("data-pb-height", "400")
+            if not re.fullmatch(r"[0-9]{1,4}", height) or not 1 <= int(height) <= 5000:
+                self.issue("embed-height", "Use an embed height from 1 to 5000 pixels", "error")
+            if not a.get("aria-label"):
+                self.issue("embed-title", "Give the embed a descriptive aria-label")
+            self.issue("embed-review", "Review trusted code, provider compatibility and fallback before publishing")
+
         if tag == "input" and a.get("type", "").lower() == "image" and a.get("src"):
             self.refs.append(("asset", a["src"]))
         if tag == "html":
@@ -176,7 +210,9 @@ class Page(HTMLParser):
         if (tag == "script" and a.get("type", "").lower() != "application/ld+json") or any(
             key.startswith("on") for key in a
         ):
-            self.issue("script", "Check the export without scripts")
+            self.issue("script", "Review trusted code before publishing and verify the fallback without scripts")
+            if tag == "script" and ("data-website-id" in a or "analytics.pineapplebuilder.com/script.js" in a.get("src", "")):
+                self.issue("duplicate-tracker", "Check for a second tracker before enabling Pineapple analytics")
         if tag in ("form", "iframe", "object", "embed"):
             self.issue("integration", f"Verify or replace <{tag}> for the destination")
         if tag == "button" and "type" not in a:
@@ -220,7 +256,7 @@ class Page(HTMLParser):
             for t, _, _ in self.stack:
                 if t in ("header", "footer") and self.landmarks[t]:
                     target = urljoin(LOCAL + self.route, a.get("href", "")) if tag == "a" else ""
-                    self.landmarks[t][-1].append((label, target))
+                    self.landmarks[t][-1].append((label, target, a.get("data-umami-event")))
 
     def inspect(self):
         if self.tags["base"]:
@@ -341,7 +377,7 @@ def check(root, origin="", browser=False):
                 if p.landmarks[tag] != home.landmarks[tag]:
                     p.issue(
                         "shared-" + tag,
-                        "Link labels, order or targets differ from the homepage",
+                        "Link labels, order, targets or tracking differ from the homepage",
                     )
         for kind, ref in set(p.refs):
             if ref.startswith("data:") and kind == "asset":
@@ -408,6 +444,7 @@ def check(root, origin="", browser=False):
     return {
         "pages": len(pages),
         "browser": browser,
+        "events": [event for page in pages.values() for event in page.events],
         "findings": [
             dict(zip(("file", "level", "code", "detail"), entry)) for entry in sorted(findings)
         ],
@@ -418,6 +455,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("site", type=Path, help="Folder of exported pages and assets")
     parser.add_argument("--origin", default="", help="Treat this HTTPS origin as the local export")
+    parser.add_argument("--expect-event", action="append", default=[], help="Require this exact click event (repeatable)")
     parser.add_argument("--json", action="store_true")
     parser.add_argument(
         "--browser",
@@ -433,6 +471,11 @@ def main():
         report = check(args.site.resolve(), origin, args.browser)
     except (OSError, ValueError, ImportError, RuntimeError) as exc:
         parser.error(str(exc))
+    found = {row["event"] for row in report["events"]}
+    for event in sorted(set(args.expect_event) - found):
+        report["findings"].append(
+            {"file": "*", "level": "error", "code": "missing-event", "detail": f"Expected click event absent: {event}"}
+        )
     if args.json:
         print(json.dumps(report, indent=2))
     else:
