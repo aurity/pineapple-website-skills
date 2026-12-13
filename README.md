@@ -48,6 +48,8 @@ Expected result is `2 pages, 0 findings`. Replace `examples/foldroom` with the f
 | `--strict` | Fail on review items as well as errors. |
 | `--browser` | Also render every page in offline Chromium at 390, 1024 and 1440 pixels. |
 
+For [Pineapple contact forms](skills/website-html-authoring/references/components.md#pineapple-contact-forms), confirm the destination supports Connect to Leads. Preflight checks the markup offline and leaves delivery for an authorized destination test.
+
 Errors include broken local references and missing required page information. Review items include possible design drift and dependencies on scripts. Check each finding in context. Exit codes are 0 for a passing run, 1 for findings that fail the run and 2 for setup or usage errors.
 
 ### Optional browser check

@@ -78,6 +78,24 @@ Use an ordinary form with a verified action when it should submit directly. Conf
 
 If a required workflow cannot function, mark it as a launch blocker. Do not simulate a successful submission. Avoid inserting a disabled copy next to an active native component.
 
+## Pineapple contact forms
+
+Use this opt-in only when the owner wants enquiries sent to Pineapple Leads and you have verified that the destination HTML editor offers **Connect to Leads**. If support is absent or unverified, keep the existing working destination or show an ordinary contact link; do not display a new form that cannot send. Keep a visible alternative contact method. On older builds and in editor previews the form cannot send. Never switch an existing destination, newsletter, search, booking, login or payment form to contact collection implicitly.
+
+```html
+<form data-pb-form="contact" name="quote" method="post">
+  <label>Your name <input name="name" autocomplete="name"></label>
+  <label>Email (required) <input type="email" name="email" autocomplete="email" required></label>
+  <label>Project details (required) <textarea name="message" maxlength="5000" required></textarea></label>
+  <button type="submit">Request a quote</button>
+</form>
+```
+
+- Keep the site's styling. Give each form a unique name. Use 1–8 named fields with unique names starting with a letter and containing up to 32 ASCII letters, digits, underscores or hyphens. Provide short visible labels (up to 80 characters). Use exactly one required email input.
+- Other supported controls are text, tel, textarea, checkbox and single select with 2–8 distinct nonempty option values of up to 80 characters. Use an empty placeholder for a required choice. Leave consent unchecked. Limit each answer to 5,000 characters and all answers to 12,000 combined.
+- Keep the submit button unnamed and inside the form. Omit action, submit overrides, custom scripts, hidden routing data and recipients. Never collect passwords, payment details or files. The published renderer supplies the destination. An exported HTML file on its own has no Pineapple delivery service.
+- After import, select the form and check **Connect to Leads** or ask page chat to “Connect the existing quote form to Leads and preserve its styling.” Check the active plan, recipient and fallback before publishing. With separate permission, test invalid input, a synthetic enquiry and the success or failure response on the published destination. Verify the Lead and inbox separately, plus any configured webhook. Never submit during routine preflight.
+
 ## Google Maps in Pineapple HTML pages
 
 Use a map only for a verified public destination. Ask for a missing address. Keep an ordinary directions link when that is all the visitor needs. Only use inline map markup after confirming **Components → Add Google Maps** is available in the destination HTML editor and the site is eligible. If either check fails or cannot be verified, keep the plain directions link and do not promise an interactive map. On supported destinations, use this dedicated location link:

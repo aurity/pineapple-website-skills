@@ -28,6 +28,7 @@ Put unique heroes and page-specific calls to action inside `main`. A tool that s
 
 - Keep each heading, paragraph, list item and caption as a natural text unit. A phrase can contain `strong`, `em`, `mark` or a link. Avoid separately positioned words, unnecessary wrapper spans, manual line breaks for layout and text baked into images.
 - Use heading levels for the document outline. Control appearance with shared styles. Keep link destinations and button labels separate from adjacent copy.
+- For Pineapple enquiries, follow [the contact form example](references/components.md#pineapple-contact-forms) before import or use Connect to Leads afterwards. Confirm the target supports it. Preserve other form destinations.
 - Follow [component decisions](references/components.md) for links, buttons, icons, menus, forms, maps, galleries, carousels and moving strips. Prefer semantic HTML with a useful script-free state. Keep runtime dependencies out of the export unless the target supports them.
 
 Default to a verified directions link. Use the [Pineapple location link](references/components.md#google-maps-in-pineapple-html-pages) for an inline map only after confirming the destination supports it. Leave Google keys and scripts out of the export.
