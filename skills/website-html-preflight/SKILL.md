@@ -1,6 +1,6 @@
 ---
 name: website-html-preflight
-description: Check a website or exported HTML folder before importing into Pineapple Builder. Use for multi-page consistency, missing assets, broken links, SEO and social previews, responsive layouts, and features that depend on scripts. Includes an optional local Python checker.
+description: Check a website or exported HTML folder before importing into Pineapple Builder. Use for multi-page consistency, missing assets, broken links, SEO and social previews, tracking events, embedded forms, responsive layouts, and features that depend on scripts. Includes an optional local Python checker.
 ---
 
 # Check the whole export
@@ -19,6 +19,7 @@ From this skill's directory, use Python 3.10 or newer. Replace the path and exam
 python3 scripts/check_site.py /path/to/export --origin https://studio.example
 ```
 
+- Pass `--expect-event book_demo` once per agreed event, repeating the flag for additional names. Match exact spelling, including case and literal plus signs. Remove trailing spaces from tags because the live tracker trims them. Compare the locations in the JSON report with the intended controls. One matching event anywhere passes the name check.
 - Use `--json` for individual findings with file, level, code and detail. Keep potentially sensitive filenames and URLs private.
 - Use `--browser` if Python Playwright and its Chromium browser are available. The checker renders local files offline with site JavaScript disabled and inline CSS at 390, 1024 and 1440 pixels. Check linked stylesheets, hosted fonts and images separately. If the browser fails, run the static check and record the gap.
 - Exit 0 means no errors, 1 means errors were found or `--strict` rejected review items, and 2 means a usage or setup failure. Read the report even on exit 0.
@@ -36,7 +37,12 @@ Resolve **errors** first. Group repeated findings by shared template or variable
 - **Palette** — Count named roles across the site. Raw hex counts are clues. Inspect CSS variables, inline styles, SVG and interaction states. Use the companion `website-color-system` skill when available. Reuse clear matches with the same purpose and contrast. Show uncertain merges and additions for approval. Keep brand artwork and independent roles separate.
 - **Contact forms** — Inspect every form marked `data-pb-form="contact"` against the [native field rules](../website-html-authoring/references/components.md#pineapple-contact-forms). Check named fields, visible labels, a required email, native constraints, no external target and a usable fallback. The offline checker only catches common mistakes. Report delivery as untested until an authorized published-site test verifies Leads and the recipient inbox.
 - **Interaction** — Distinguish links that navigate from buttons that act. Check focus, tab order, touch targets and keyboard operation. Verify menu destinations, gallery access, moving content with reduced motion, video controls, map directions, and form or booking fallbacks with scripts off. Flag any feature needing a native replacement. Never send a real submission during a routine audit.
+- **Goals and embeds** — Compare the JSON `events` list with every intended action and shared link. Verify page-visit goals against the final public paths. Flag password-protected destinations where click tags and isolated widgets will be omitted. Missing tags on agreed actions require a fix. Review scripts, event handlers, form actions, provider frames and `data-pb-embed` without running them. Check origins, titles and working fallbacks. Flag duplicate trackers. Direct HTML builds can execute trusted code on the published page. An explicit sandboxed widget has separate storage and navigation restrictions. Confirm that the destination supports these controls. Check the saved draft for preserved attributes. On an authorized published test site with active analytics, confirm one event per click, normal navigation, and the exact saved goal in Analytics → Goals. Draft and preview interactions should send nothing. Treat form delivery and conversion confirmation as separate checks. Record unverified results.
 - **Layout** — Inspect phone, tablet, desktop and the widths just before and after layout changes. Try a narrow 320px screen, zoom and long labels. Look for collisions, clipped text, empty sections, cropped controls and unwanted horizontal scrolling. Verify readability and contrast in normal, hover and focus states.
+
+For [video](../website-html-authoring/references/components.md#video-in-pineapple-html-pages), verify public file access, actual playback, pause, sound, captions, poster and responsive sizing with scripts off. Check the saved player in the destination preview. Offline checks cannot verify codecs or network access.
+
+For Google Maps, check each [location link](../website-html-authoring/references/components.md#google-maps-in-pineapple-html-pages). The offline checker validates the fallback URL and settings. Confirm the actual pin, plan eligibility, mobile controls and link on the destination. A successful offline check cannot verify a Google response. Remove embedded keys from the export and keep them out of reports.
 
 ## 4. Fix and recheck
 

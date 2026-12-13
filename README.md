@@ -26,6 +26,10 @@ Download and unzip this repository. Copy the three **folders inside** `skills/` 
 
 > Use website-html-preflight on my exported folder. Check every page against the homepage and its own template. Show broken links and missing images first. Use website-color-system to propose which shades to merge, with their current uses. Keep my files unchanged and tell me what you could actually test.
 
+## Tracking and embedded forms
+
+The [component guide](skills/website-html-authoring/references/components.md#tracking-and-embeds) covers event tags, page visits, forms and trusted embeds for compatible Pineapple HTML builds. Check the destination version before promising support. The example tags its main actions and shared email link. Use `--json` to inventory the events. Publishing, enabling analytics and saving goals are separate actions.
+
 ## Run the checker
 
 From the repository root, try the included two-page site using Python 3.10 or newer. The static check uses only the standard library.
@@ -40,6 +44,7 @@ Expected result is `2 pages, 0 findings`. Replace `examples/foldroom` with the f
 | --- | --- |
 | `--origin https://your-site.example` | Resolve absolute URLs on this origin against the local export. Verify any deliberately excluded routes separately. |
 | `--json` | Return individual findings by file, level, code and detail. |
+| `--expect-event explore_workshops` | Require a named click event. Repeat for each planned event. |
 | `--strict` | Fail on review items as well as errors. |
 | `--browser` | Also render every page in offline Chromium at 390, 1024 and 1440 pixels. |
 
@@ -73,6 +78,10 @@ python3 -m http.server 8000 --bind 127.0.0.1 --directory examples/foldroom
 ```
 
 Open [the local example](http://127.0.0.1:8000/) and follow the Workshops link. To practice, change the primary color in a copy of the template, regenerate both pages and verify the change on both routes.
+
+## Google Maps
+
+For a map on a Pineapple HTML page, use the [location link and import checklist](skills/website-html-authoring/references/components.md#google-maps-in-pineapple-html-pages). Supporting paid sites display the interactive map. The address link works independently. Never supply an API key in exported HTML.
 
 ## Contribute
 
