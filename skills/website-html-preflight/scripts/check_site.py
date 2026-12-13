@@ -143,6 +143,12 @@ class Page(HTMLParser):
             if a["id"] in self.ids:
                 self.issue("duplicate-id", a["id"], "error")
             self.ids.add(a["id"])
+        if tag == "video":
+            if "autoplay" in a:
+                if "muted" not in a or "playsinline" not in a:
+                    self.issue("video-autoplay", "Use muted inline autoplay or manual playback", "error")
+            elif "controls" not in a:
+                self.issue("video-controls", "Provide video controls for script-free playback", "error")
         if any("data-pb-map" in attrs for _, attrs, _ in self.stack):
             self.issue("map-label", "Keep only plain text in a map link", "error")
         if "data-pb-map" in a:

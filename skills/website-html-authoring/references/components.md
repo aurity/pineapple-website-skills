@@ -72,7 +72,8 @@ Use an ordinary form with a verified action when it should submit directly. Conf
 | [Google Maps](#google-maps-in-pineapple-html-pages) | Verified address and location link | Check the pin, directions and plan support |
 | Gallery or carousel | Responsive figures with captions and links to the full images | Verify every image is reachable without a script, including the last slide |
 | Marquee or logo strip | A single wrapping list in reading order | Avoid duplicate announcements. Respect reduced motion and provide pause or stop when motion continues |
-| Tabs, video or modal | In-page sections, a playable video with controls or a direct resource link | Check keyboard use, playback, captions and an exit path |
+| [Video](#video-in-pineapple-html-pages) | Direct file with controls or a link to the player | Check playback and captions on mobile and desktop |
+| Tabs or modal | In-page sections or a direct resource link | Check keyboard use and an exit path |
 | Commerce, search or account controls | Verified link to a supported service | Test the real integration separately with permission |
 
 If a required workflow cannot function, mark it as a launch blocker. Do not simulate a successful submission. Avoid inserting a disabled copy next to an active native component.
@@ -93,3 +94,20 @@ Use a map only for a verified public destination. Ask for a missing address. Kee
 - For existing imports, Pineapple recognizes Google place embeds with a query, legacy query embeds with `output=embed` and some named Google Share embeds. Opaque views, routes and custom JavaScript maps need a verified destination. Never infer the pin from the viewport centre. Check the imported map and fallback separately.
 - In the HTML editor, select a section, then **Components → Add Google Maps**. Select the Map layer to edit it. Page chat can add or update a map from a supplied address. With MCP, read the current HTML draft and revision, update this link in the complete document and use the existing reviewed replacement flow. Keep publishing separate.
 - At the destination, reopen the saved draft, check the pin and link, check scrolling and selection on the canvas, then try map controls in preview at phone and desktop widths. Check the published custom domain only when authorized. Record missing checks.
+
+## Video in Pineapple HTML pages
+
+Use a standard HTML player for a verified, public video file. Replace the example URL and label with the actual asset and description. If only a YouTube or Vimeo page is available, link to it. Never paste a player page into `src` or rely on iframe or script embeds.
+
+```html
+<video controls playsinline preload="metadata" aria-label="Studio tour"
+       style="display:block;width:100%;height:auto;aspect-ratio:16/9;object-fit:contain">
+  <source src="https://media.example.org/tour.mp4" type="video/mp4">
+  <a href="https://media.example.org/tour.mp4">Watch the studio tour</a>
+</video>
+```
+
+- Use a matching aspect ratio, an optional poster and meaningful captions for speech. Host WebVTT captions on HTTPS and check cross-origin access. Confirm the track actually plays on the destination. Include a transcript when needed.
+- Prefer user-initiated playback. For autoplay include `muted` and `playsinline`, provide a pause control and respect reduced motion. Never depend on autoplay for essential information.
+- Use Pineapple’s native controls only if **Components → Add video** is visible in the destination HTML editor. If it is unavailable, keep the standard HTML player or fallback link and verify the saved preview; do not promise native editing. When the control is available, select a container and choose **Components → Add video**. Select the video itself to change its direct HTTPS MP4, WebM or OGV URL, choose workspace media, set a poster, or adjust playback and size. Existing HTML needs no special attributes. Page chat can insert a supplied file or edit playback.
+- Replacing a file replaces its alternative sources. Recheck the retained captions, poster, description and download link against the new content. Save and reopen the draft, then test playback in Preview. Publishing requires separate authorization.
