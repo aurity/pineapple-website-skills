@@ -6,7 +6,7 @@ Three reusable skills for AI assistants that build and check websites before HTM
 
 | Skill | What it helps you do |
 | --- | --- |
-| [Website HTML authoring](skills/website-html-authoring/SKILL.md) | Reuse navigation, footers, typography and components. Deliver responsive pages with complete SEO and media. |
+| [Website HTML authoring](skills/website-html-authoring/SKILL.md) | Reuse navigation, footers, typography and components. Bind CMS lists and deliver responsive pages with complete SEO and media. |
 | [Website color system](skills/website-color-system/SKILL.md) | Start with about eight named color roles, reconcile similar shades and verify site-wide theme edits. |
 | [Website HTML preflight](skills/website-html-preflight/SKILL.md) | Audit every route, identify issues, fix shared sources and retest before importing. |
 
@@ -26,6 +26,22 @@ Download and unzip this repository. Copy the three **folders inside** `skills/` 
 
 > Use website-html-preflight on my exported folder. Check every page against the homepage and its own template. Show broken links and missing images first. Use website-color-system to propose which shades to merge, with their current uses. Keep my files unchanged and tell me what you could actually test.
 
+## Prepare HTML with Pineapple CMS data
+
+> Prepare the homepage with the two latest blog posts, live products, approved testimonials and links to published pages. Use the Pineapple CMS collections guide and our existing colors. Keep the HTML editable, include empty states and flag any missing records. Check the complete export and stop before import.
+
+On a compatible Pineapple site, the dashboard owns the records and your HTML controls their design. See [automatic and hand-picked lists](skills/website-html-authoring/references/pineapple-cms.md). A standalone browser leaves the templates empty. Verify the rendered lists in an authorized Pineapple draft.
+
+Generate a two-page CMS example in a **new** directory and check it locally.
+
+```sh
+python3 examples/build.py --cms foldroom-cms
+python3 skills/website-html-preflight/scripts/check_site.py foldroom-cms --origin https://foldroom.example --strict --json \
+  --expect-collection posts --expect-collection pages --expect-collection products --expect-collection testimonials
+```
+
+Expect four entries in `collections` and no findings. Compare the file, line, source, mode, selected count and limit with the brief. The checker never fetches records or prints selected IDs in this inventory.
+
 ## Tracking and embedded forms
 
 The [component guide](skills/website-html-authoring/references/components.md#tracking-and-embeds) covers event tags, page visits, forms and trusted embeds for compatible Pineapple HTML builds. Check the destination version before promising support. The example tags its main actions and shared email link. Use `--json` to inventory the events. Publishing, enabling analytics and saving goals are separate actions.
@@ -44,6 +60,7 @@ Expected result is `2 pages, 0 findings`. Replace `examples/foldroom` with the f
 | --- | --- |
 | `--origin https://your-site.example` | Resolve absolute URLs on this origin against the local export. Verify any deliberately excluded routes separately. |
 | `--json` | Return individual findings by file, level, code and detail. |
+| `--expect-collection posts` | Require a CMS source anywhere in the export. Repeat for each source. |
 | `--expect-event explore_workshops` | Require a named click event. Repeat for each planned event. |
 | `--strict` | Fail on review items as well as errors. |
 | `--browser` | Also render every page in offline Chromium at 390, 1024 and 1440 pixels. |
