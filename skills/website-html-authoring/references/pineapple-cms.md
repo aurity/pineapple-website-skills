@@ -1,59 +1,47 @@
-# Pineapple HTML collections
+# Prepare a Pineapple site with CMS collections
 
-Use only on a Pineapple build that supports HTML collections. This is an internal feature under review. A plain browser leaves the templates inert. For standalone delivery, use an approved static export instead or provide an explicit fallback outside the collection. Never copy unapproved customer data into examples.
+Use this for an HTML import into a Pineapple build with collection support. Confirm the destination supports the feature before promising populated lists. For a standalone website, keep an approved static version separately. A plain browser displays neither the item nor the empty template. Keep navigation and essential content usable outside lists.
 
-Pineapple owns records, access and publishing. The author owns semantic HTML and responsive CSS. No script, Supabase connection, credential, website ID or network request belongs in the document. Use the HTML page import or HTML draft tools. Keep the wrappers and template attributes intact when editing.
+## Plan the data
 
-| Collection | Public records | Text fields |
+Map each requested list to a route, source, display count and selection mode. Preserve existing selections when restyling. Pineapple reads eligible records for the current site. HTML controls layout and CSS. Never invent records, document IDs, prices, testimonials or links. Keep private data, credentials, queries, external database clients and loading scripts out of the export. Preparing HTML does not create CMS records, enable checkout or publish a site.
+
+| Source | Eligible records | Text fields |
 | --- | --- | --- |
-| pages | Published, searchable regular pages, newest first | title, description, date |
-| posts | Published blog posts, most recent blog date first | title, description, date, category, author |
-| products | Live products or services, most recently updated first | title, description, category, price |
+| pages | Published, searchable regular pages without direct or inherited password protection | title, description, date |
+| posts | Published blog posts, most recent blog date first, excluding protected and future posts | title, description, date, category, author |
+| products | Live products or services | title, description, category, price |
 | testimonials | Approved, consented entries assigned to this site, subject to plan access | title (name), description (quote), company, role, rating |
 
-Each wrapper gets one direct child template with one root element. The optional empty template follows the same rule. Use a limit from 1 to 12. The default is 3. Keep collections separate and avoid repeated IDs. Put the heading outside the wrapper. Style the item class directly so templates do not affect first-child selectors.
+## Write the template
+
+Adapt [the four working examples](collections.html) inside the page body. Match the site's palette, spacing and typography. For example, a list of the two latest posts can use this structure.
 
 ```html
-<section aria-labelledby="journal">
-  <h2 id="journal">Journal</h2>
-  <div class="stories" data-pb-collection="posts" data-pb-limit="3">
-    <template data-pb-item>
-      <article class="story">
-        <img data-pb-src="image" alt="" width="480" height="320">
-        <h3><a data-pb-href="url" data-pb-text="title"></a></h3>
-        <time data-pb-text="date"></time>
-        <p data-pb-text="description"></p>
-      </article>
-    </template>
-    <template data-pb-empty><p>Our first story is coming soon.</p></template>
-  </div>
-</section>
-```
-
-Reuse this pattern for other layouts. CSS is entirely yours.
-
-```html
-<nav aria-label="Explore" data-pb-collection="pages">
-  <template data-pb-item><a data-pb-href="url" data-pb-text="title"></a></template>
-</nav>
-<div class="offers" data-pb-collection="products">
+<div data-pb-collection="posts" data-pb-limit="2">
   <template data-pb-item>
     <article>
       <h3><a data-pb-href="url" data-pb-text="title"></a></h3>
-      <span data-pb-text="price"></span>
+      <p data-pb-text="description"></p>
     </article>
   </template>
-</div>
-<div class="reviews" data-pb-collection="testimonials">
-  <template data-pb-item>
-    <figure>
-      <blockquote data-pb-text="description"></blockquote>
-      <figcaption><strong data-pb-text="title"></strong> <span data-pb-text="company"></span></figcaption>
-    </figure>
-  </template>
+  <template data-pb-empty><p>No posts yet.</p></template>
 </div>
 ```
 
-Put text bindings on the innermost element. Each replaces its whole text. Price includes the currency and date uses a UTC calendar date. Empty values can occur. Use a real anchor for a destination. The URL can be a page path, product destination, booking link or testimonial source. Without a valid destination the anchor loses its href. A bound image requires HTTPS and disappears if missing. Give decorative images empty alt text. Omit alt to use the record title. Do not promise checkout, forms, filtering, pagination or record writes through this markup.
+- Give each wrapper exactly one direct item template and optionally one direct empty template. Each template needs one root element. Keep lists separate, headings outside the wrapper and connected forms outside templates. Avoid nested lists, scripts and editor-generated copies. Use classes for repeating styles and allow long text to wrap.
+- Put `data-pb-text` on the innermost text element. It replaces all children. A price includes its currency. A date uses UTC and sets the datetime on a time element. Translate static labels separately. Pages and posts use the active locale. Product and testimonial content retains its original language.
+- Use `<a data-pb-href="url">` for a record destination. Missing or invalid destinations leave the label without an href. For images use `<img data-pb-src="image" alt="">` when decorative, or omit alt to inherit the record title. Missing images disappear. Keep essential information in text.
+- Keep a useful empty state. The wrapper's ordinary children stay visible even when there are records, so never paste sample cards there.
 
-Verify the imported draft in Pineapple. Select the collection, adjust its count, undo, save and reload. Check the empty state, phone and desktop layouts, long text, missing images, links and inherited header and footer. Verify protected pages and future posts stay out. Review public rendering separately with permission. A successful static preflight alone cannot prove that Pineapple populated the lists.
+## Select records
+
+- **Automatic** is the default. Omit `data-pb-ids`. Set `data-pb-limit` to 1–12, default 3. A list can be shorter when few records qualify.
+- **Hand-picked** uses `data-pb-ids` on the wrapper. Use only verified destination document IDs in display order, separated by commas. Each ID has 1–64 letters (ASCII), digits, underscores or hyphens. Select up to 12 unique IDs per list and 48 distinct IDs per source across the page, header and footer. Missing or ineligible picks are skipped before applying the display limit. Automatic records never fill gaps.
+- **Intentionally empty** uses `data-pb-ids=""`. If specific records are requested but their IDs are unknown, keep the selection empty on a new list and flag it for selection. Preserve an existing selection until the replacements are verified. Never substitute automatic recommendations for a curated list.
+
+## Verify the result
+
+1. Run the complete export through website-html-preflight with one `--expect-collection` per requested source. Compare each JSON entry with the planned route, count and mode. Review the template markup and empty state. Offline checks cannot verify records, permissions or layout after expansion.
+2. For an authorized HTML draft, preserve wrappers and templates through import. Select the list and choose **Manage items** in the toolbar or Layers menu. Search, load more if needed, choose records, reorder and apply. **Edit** opens Properties for Automatic, Hand-picked and Items to show. Removing a pick changes only this list. Check undo, save and reopen. The saved HTML should still contain templates without generated cards.
+3. In editor and preview verify order, links, prices, long text, missing images and empty lists on phone and desktop. Check inherited regions on a second route. Confirm protected pages and unavailable records stay out. Edit source records in the dashboard. Report any unavailable checks and pending selections. Verify published HTML separately when authorized and allow for cached results.

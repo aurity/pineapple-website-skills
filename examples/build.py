@@ -1,7 +1,9 @@
 """Regenerate the two standalone documents from one shell and one set of styles."""
 
+import argparse
 from html import escape
 from pathlib import Path
+from shutil import copytree
 
 ROOT = Path(__file__).parent / "foldroom"
 ORIGIN = "https://foldroom.example"
@@ -76,7 +78,22 @@ footer { margin-top: auto; color: var(--surface); background: var(--dark); }
 """
 
 
-def build():
+CMS_CSS = """
+.collection { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 18rem), 1fr)); gap: var(--gap); margin-block: 1rem 3rem; }
+.collection > * { margin: 0; padding: 1rem; background: var(--surface); border-top: 2px solid var(--secondary); overflow-wrap: anywhere; }
+.collection a { color: var(--primary); }
+.collection blockquote { margin: 0 0 1rem; }
+.collection img { aspect-ratio: 3/2; object-fit: cover; }
+"""
+
+
+def build(cms=None):
+    sections = ""
+    if cms:
+        cms.mkdir(parents=True)
+        copytree(ROOT / "images", cms / "images")
+        guide = ROOT.parents[1] / "skills/website-html-authoring/references/collections.html"
+        sections = "\n" + guide.read_text(encoding="utf-8").rstrip()
     for (
         route,
         label,
@@ -118,7 +135,7 @@ def build():
   <meta property="og:image" content="{ORIGIN}/images/{image}">
   <meta property="og:image:alt" content="{alt}">
   <meta name="twitter:card" content="summary_large_image">
-  <style>{CSS}</style>
+  <style>{CSS}{CMS_CSS if cms else ""}</style>
 </head>
 <body>
   <a class="skip" href="#main">Skip to content</a>
@@ -137,16 +154,18 @@ def build():
         </a>
       </div>
       <img src="/images/{image}" width="1200" height="630" alt="{alt}">
-    </section>{sessions}
+    </section>{sessions if route else sections}
   </main>
   <footer><div class="wrap bar">Foldroom · Bristol <a data-umami-event="email_studio" href="mailto:studio@foldroom.example">Email the studio</a></div></footer>
 </body>
 </html>
 """
-        folder = ROOT / route
+        folder = (cms or ROOT) / route
         folder.mkdir(exist_ok=True, parents=True)
         (folder / "index.html").write_text(doc, encoding="utf-8")
 
 
 if __name__ == "__main__":
-    build()
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--cms", type=Path, help="Build the Pineapple example in a new folder")
+    build(parser.parse_args().cms)

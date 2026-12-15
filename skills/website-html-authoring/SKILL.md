@@ -1,6 +1,6 @@
 ---
 name: website-html-authoring
-description: Build or refine a consistent, responsive, multi-page website for standalone HTML export, including Pineapple Builder imports. Use when generating pages, shared navigation, typography, reusable components, media, tracking goals, embeds and per-page SEO. Works with plain HTML or a framework that produces static HTML.
+description: Prepare, build or refine a consistent, responsive, multi-page website for standalone HTML export, including Pineapple Builder imports. Use when generating pages, shared navigation, typography, reusable components, Pineapple CMS collections (pages, blog posts, products and testimonials), media, tracking goals, embeds and per-page SEO. Works with plain HTML or a framework that produces static HTML.
 ---
 
 # Author a site that survives HTML export
@@ -18,15 +18,19 @@ Read the brief and inspect a representative page, the current theme and any exis
 
 ## Produce complete documents
 
-Each exported route should work when opened directly with JavaScript disabled. Render the actual content at build time. Include a doctype, document language, UTF-8, viewport, real page title and description. Keep CSS inside the exported document for portability. Reuse the same source stylesheet while authoring. See [the export checklist](references/export.md) for SEO, images and file paths.
+Keep essential content and navigation available when opened directly with JavaScript disabled. Render static content at build time. Pineapple expands CMS templates during rendering on supported destinations. Include a doctype, document language, UTF-8, viewport, real page title and description. Keep CSS inside the exported document for portability. Reuse the same source stylesheet while authoring. See [the export checklist](references/export.md) for SEO, images and file paths.
 
 Use one site-level `header`, a labelled `nav`, one visible `main` with the page's H1, and one site-level `footer`. Keep the three regions as siblings where possible. Close each landmark before the next. Use a skip link to the main region. Keep article-level headers and footers inside their article. Use the same logo, navigation order, action, contact details and legal links throughout. Only page state such as `aria-current="page"` should vary without a design reason.
 
 Put unique heroes and page-specific calls to action inside `main`. A tool that shares the homepage header should still show the right hero on every route. For page-only updates preserve the destination's shared regions. Flag an intentional site-wide change and its impact separately.
 
-## Make the content editable
+## Prepare CMS lists
 
-For dynamic lists of pages, blog posts, products or testimonials on a supported Pineapple build, see [Pineapple CMS collections](references/pineapple-cms.md). Keep the records in the dashboard and supply only the item template and its CSS in the page.
+When the brief calls for Pineapple pages, blog posts, products or testimonials managed in the dashboard, read [Pineapple CMS collections](references/pineapple-cms.md) before preparing HTML. Map each list to its route, source, count and Automatic or Hand-picked selection. Use the site's own HTML and CSS with item and empty templates. Preserve existing bindings and verified picks. Never make up records or IDs. Keep static sites and explicitly static content unchanged.
+
+Pass each planned source to website-html-preflight with `--expect-collection`. Report pending selections and the support and data checks that still need the destination. A private brief or template recommendation alone does not create an HTML export.
+
+## Make the content editable
 
 - Keep each heading, paragraph, list item and caption as a natural text unit. A phrase can contain `strong`, `em`, `mark` or a link. Avoid separately positioned words, unnecessary wrapper spans, manual line breaks for layout and text baked into images.
 - Use heading levels for the document outline. Control appearance with shared styles. Keep link destinations and button labels separate from adjacent copy.

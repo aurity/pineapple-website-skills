@@ -10,6 +10,8 @@ from html.parser import HTMLParser
 from pathlib import Path, PurePosixPath
 from urllib.parse import parse_qs, unquote, urljoin, urlsplit
 
+from cms import FIELDS, CollectionChecks
+
 LOCAL = "https://export.invalid"
 VOID = {
     "area",
@@ -61,6 +63,7 @@ class Page(HTMLParser):
         self.ids = set()
         self.refs = []
         self.events = []
+        self.cms = CollectionChecks(self)
         self.landmarks = defaultdict(list)
         self.findings = []
         self.css = []
@@ -73,11 +76,14 @@ class Page(HTMLParser):
         self.findings.append((self.file, level, code, detail))
 
     def handle_starttag(self, tag, attrs):
+        self.cms.start(tag, attrs)
+        if tag in VOID:
+            self.cms.close(len(self.stack))
         a = {key: (value or "").strip() for key, value in attrs}
         parents = [t for t, _, _ in self.stack]
         if "template" in parents:
             if tag not in VOID:
-                self.stack.append((tag, {}, []))
+                self.stack.append((tag, a, []))
             return
         self.tags[tag] += 1
         if "data-umami-event" in a:
@@ -179,7 +185,7 @@ class Page(HTMLParser):
                     self.issue("map-size", f"Use {lo}–{hi} for {field}", "error")
         for attr in ("href", "src"):
             url = a.get(attr, "")
-            if re.search(r"google(?:apis)?\.com/maps", url, re.I) and "key" in parse_qs(
+            if re.search(r"google(?:apis)?\.com/maps", url, re.IGNORECASE) and "key" in parse_qs(
                 url.partition("?")[2]
             ):
                 self.issue("map-key", "Remove the Google Maps API key before export", "error")
@@ -199,19 +205,7 @@ class Page(HTMLParser):
             if a.get("alt"):
                 for _, _, text in self.stack:
                     text.append(a["alt"])
-        if tag in ("img", "audio", "video", "source", "track", "image", "use"):
-            for attr in ("src", "poster", "href", "xlink:href"):
-                if attr in a and not a[attr].startswith("#"):
-                    self.refs.append(("asset", a[attr]))
-            # A comma can be inside a URL. Only a trailing comma or a
-            # descriptor separator terminates the current candidate.
-            remaining = a.get("srcset", "")
-            while remaining:
-                field, *rest = remaining.split(maxsplit=1)
-                self.refs.append(("asset", field.rstrip(",")))
-                remaining = rest[0] if rest else ""
-                if not field.endswith(","):
-                    remaining = remaining.partition(",")[2].strip()
+        self.media_refs(tag, a)
         if a.get("style"):
             self.css.append(a["style"])
         if (tag == "script" and a.get("type", "").lower() != "application/ld+json") or any(
@@ -239,6 +233,21 @@ class Page(HTMLParser):
         if tag not in VOID:
             self.stack.append((tag, a, []))
 
+    def media_refs(self, tag, a):
+        if tag in ("img", "audio", "video", "source", "track", "image", "use"):
+            for attr in ("src", "poster", "href", "xlink:href"):
+                if attr in a and not a[attr].startswith("#"):
+                    self.refs.append(("asset", a[attr]))
+            # A comma can be inside a URL. Only a trailing comma or a
+            # descriptor separator terminates the current candidate.
+            remaining = a.get("srcset", "")
+            while remaining:
+                field, *rest = remaining.split(maxsplit=1)
+                self.refs.append(("asset", field.rstrip(",")))
+                remaining = rest[0] if rest else ""
+                if not field.endswith(","):
+                    remaining = remaining.partition(",")[2].strip()
+
     def handle_data(self, data):
         if self.stack and self.stack[-1][0] == "style":
             self.css.append(data)
@@ -256,6 +265,12 @@ class Page(HTMLParser):
         if index is None:
             return
         _, a, parts = self.stack[index]
+        if self.cms.depth is not None and any(
+            t == "template" and ("data-pb-item" in attrs or "data-pb-empty" in attrs)
+            for t, attrs, _ in self.stack[index + 1:]
+        ):
+            self.cms.error("unclosed", "Close each CMS template explicitly")
+        self.cms.close(index)
         del self.stack[index:]
         if any(t == "template" for t, _, _ in self.stack):
             return
@@ -296,12 +311,15 @@ class Page(HTMLParser):
                 self.issue("contact-fields", "Unsupported contact control", "error")
         if kind != "submit" and (
             "readonly" in attrs or "multiple" in attrs
-            or re.search(r"(?:^|\s)(?:cc-|current-password|new-password|one-time-code)", attrs.get("autocomplete", ""), re.I)
+            or re.search(r"(?:^|\s)(?:cc-|current-password|new-password|one-time-code)", attrs.get("autocomplete", ""), re.IGNORECASE)
         ):
             self.issue("contact-fields", "Use editable fields without sensitive data or multiple selection", "error")
         self.contact_forms[name].append((kind, attrs))
 
     def inspect(self):
+        if self.cms.depth is not None:
+            self.cms.error("unclosed", "Close the collection wrapper")
+            self.cms.close(0)
         for controls in self.contact_forms.values():
             fields = [(kind, a) for kind, a in controls if kind != "submit"]
             names = [a.get("name", "").lower() for _, a in fields]
@@ -501,6 +519,7 @@ def check(root, origin="", browser=False):
     return {
         "pages": len(pages),
         "browser": browser,
+        "collections": [row for page in pages.values() for row in page.cms.rows],
         "events": [event for page in pages.values() for event in page.events],
         "findings": [
             dict(zip(("file", "level", "code", "detail"), entry)) for entry in sorted(findings)
@@ -513,6 +532,8 @@ def main():
     parser.add_argument("site", type=Path, help="Folder of exported pages and assets")
     parser.add_argument("--origin", default="", help="Treat this HTTPS origin as the local export")
     parser.add_argument("--expect-event", action="append", default=[], help="Require this exact click event (repeatable)")
+    parser.add_argument("--expect-collection", action="append", choices=FIELDS, default=[],
+                        help="Require this CMS source in the export (repeatable)")
     parser.add_argument("--json", action="store_true")
     parser.add_argument(
         "--browser",
@@ -528,6 +549,11 @@ def main():
         report = check(args.site.resolve(), origin, args.browser)
     except (OSError, ValueError, ImportError, RuntimeError) as exc:
         parser.error(str(exc))
+    sources = {row["source"] for row in report["collections"]}
+    for source in sorted(set(args.expect_collection) - sources):
+        report["findings"].append(
+            {"file": "*", "level": "error", "code": "missing-collection", "detail": f"Expected CMS source absent: {source}"}
+        )
     found = {row["event"] for row in report["events"]}
     for event in sorted(set(args.expect_event) - found):
         report["findings"].append(
@@ -537,6 +563,8 @@ def main():
         print(json.dumps(report, indent=2))
     else:
         print(f"{report['pages']} pages, {len(report['findings'])} findings")
+        if sources:
+            print("CMS markup only. Verify records in Pineapple for " + ", ".join(sorted(sources)))
         groups = defaultdict(list)
         for row in report["findings"]:
             groups[row["level"], row["code"], row["detail"]].append(row["file"])

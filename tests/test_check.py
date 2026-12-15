@@ -47,7 +47,107 @@ class ExportChecks(unittest.TestCase):
         report = json.loads(result.stdout)
         self.assertEqual(report["pages"], 2)
         self.events = report["events"]
+        self.collections = report["collections"]
         return {row["code"] for row in report["findings"]}
+
+    def test_prepare_cms_example(self):
+        self.site = self.site.parent / "cms"
+        subprocess.run([sys.executable, str(ROOT / "examples/build.py"), "--cms", str(self.site)], check=True)
+        planned = {"pages", "posts", "products", "testimonials"}
+        flags = [f"--expect-collection={source}" for source in planned]
+        self.assertFalse(self.findings("--strict", *flags, expected=0))
+        self.assertEqual(len(self.collections), 4)
+        self.assertEqual({row["source"] for row in self.collections}, planned)
+        for row in self.collections:
+            self.assertEqual(row["file"], "index.html")
+            self.assertEqual(row["mode"], "automatic")
+            self.assertEqual(row["limit"], 2 if row["source"] == "posts" else 3)
+
+    def test_cms_picks_and_explicit_empty_selection(self):
+        guide = ROOT / "skills/website-html-authoring/references/pineapple-cms.md"
+        posts = guide.read_text().split("```html")[1].split("```")[0]
+        ordered = posts.replace("<div ", '<div data-pb-ids="private_2, private-1" ')
+        empty = posts.replace("<div ", '<div data-pb-ids="" ')
+        self.change("</main>", ordered + empty + posts + "</main>")
+        self.assertFalse(self.findings("--strict", "--expect-collection", "posts", expected=0))
+        self.assertEqual(
+            [(r["mode"], r["selected"]) for r in self.collections],
+            [("hand-picked", 2), ("hand-picked", 0), ("automatic", 0)],
+        )
+        self.assertNotIn("private", json.dumps(self.collections))
+
+    def test_cms_missing_and_draft_only(self):
+        self.change("</main>", """
+            <!-- <div data-pb-collection="pages"></div> -->
+            <section data-pb-draft data-pb-collection="pages">
+              <template data-pb-item><span data-pb-text="title"></span></template>
+            </section></main>""")
+        self.assertTrue({"missing-collection", "cms-draft"} <= self.findings("--expect-collection", "pages"))
+        self.assertEqual(self.collections, [])
+
+    def test_cms_bad_templates(self):
+        self.change("</main>", """
+            <div data-pb-collection="users"><div><template data-pb-item></template></div></div>
+            <div data-pb-collection="pages">
+              <template data-pb-item><span>Static</span></template>
+              <template data-pb-empty><div></div><div></div></template>
+            </div>
+            <div data-pb-collection="posts"><template data-pb-item><p>Static</p></template></div>
+            <div data-pb-collection="products">
+              <template data-pb-item><div data-pb-collection="posts"></div></template>
+            </div>
+            <p data-pb-text="title"></p></main>""")
+        self.assertTrue({"cms-source", "cms-template", "cms-root", "cms-static", "cms-nested", "cms-orphan"} <= self.findings())
+
+    def test_cms_rejects_lost_bindings_and_checks_template_assets(self):
+        self.change("</main>", """
+            <div data-pb-collection="posts" data-pb-limit="13" data-pb-ids="a,a,bad id">
+              <template data-pb-item>
+                <article>
+                  <p data-pb-text="price"><a data-pb-href="link">Read</a></p>
+                  <span data-pb-src="image"></span>
+                  <script>void 0</script>
+                  <form data-pb-form="contact"></form>
+                </article>
+              </template>
+              <template data-pb-empty><div><img src="missing.png"><span data-pb-text="title"></span></div></template>
+            </div></main>""")
+        self.assertTrue({
+            "cms-limit", "cms-ids", "cms-text", "cms-overwrite", "cms-link", "cms-image",
+            "cms-active", "cms-form", "cms-binding", "missing-asset",
+        } <= self.findings())
+
+    def test_cms_picture_sources_follow_the_record_image(self):
+        self.change("</main>", """
+            <div data-pb-collection="products">
+              <template data-pb-item>
+                <picture><source srcset="placeholder.jpg"><img data-pb-src="image"></picture>
+              </template>
+            </div></main>""")
+        self.assertFalse(self.findings("--strict", expected=0))
+        self.change('data-pb-src="image"', 'src="/images/studio.png"')
+        self.assertIn("missing-asset", self.findings())
+
+    def test_cms_unclosed_or_duplicate_templates(self):
+        self.change("</main>", """
+            <div data-pb-collection="pages">
+              <template data-pb-item><span data-pb-text="title"></span></template>
+              <template data-pb-item><span data-pb-text="title"></span>
+            </div></main>""")
+        self.assertTrue({"cms-unclosed", "cms-template"} <= self.findings())
+
+    def test_cms_per_page_and_per_list_limits(self):
+        def selected(start, count, source="pages"):
+            ids = ",".join(str(i) for i in range(start, start + count))
+            return (
+                f'<div data-pb-collection="{source}" data-pb-ids="{ids}" data-pb-limit="12">'
+                '<template data-pb-item><span data-pb-text="title"></span></template></div>'
+            )
+
+        self.change("</main>", "".join(selected(i, 12) for i in range(0, 48, 12)) + selected(0, 12) + selected(48, 12, "posts") + "</main>")
+        self.assertFalse(self.findings("--strict", expected=0))
+        self.change("</main>", selected(48, 1) + selected(0, 13, "posts") + "</main>")
+        self.assertTrue({"cms-budget", "cms-ids"} <= self.findings())
 
     def test_documented_contact_form(self):
         guide = ROOT / "skills/website-html-authoring/references/components.md"
