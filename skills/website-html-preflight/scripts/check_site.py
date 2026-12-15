@@ -371,6 +371,8 @@ class Page(HTMLParser):
             self.issue("indexing", "Confirm noindex is intentional")
         if self.meta.get("og:image"):
             self.refs.append(("share", self.meta["og:image"]))
+        if any(re.search(r"data:(?:font/woff2?|application/font-woff2?);base64,", css, re.I) for css in self.css):
+            self.issue("embedded-font", "Check whether embedded fonts can share standalone WOFF2 files across pages")
         # A review signal only. Effects and embedded artwork can inflate this count.
         literals = set()
         for css in self.css:

@@ -16,6 +16,10 @@ Read the brief and inspect a representative page, the current theme and any exis
 - **Layout.** Share a content width, horizontal gutters, spacing scale, radii, border treatment and icon style. Reuse templates for repeated page types. Vary composition to support the content. Avoid generating a new design language for each route.
 - **Ownership.** Keep one source for the header, footer, navigation data, component variants and theme. A template or static build step can emit complete, self-contained pages. If working directly with HTML, synchronize repeated fragments and check for drift.
 
+Use one font stack per shared role. Set `--font-heading` and `--font-body` on `:root` and reference them with `font-family` on headings and body. Reuse those variables for navigation, actions, forms and footer. Reserve a different family for a deliberate exception. Avoid adding a typeface just for a signature. See [font delivery](references/export.md#font-delivery) before packaging.
+
+Build [shared buttons](references/components.md#shared-buttons) from the same palette, label style, spacing and shape tokens. Give recurring actions a stable class. Keep a hero's extra height or phone layout local. Use the original effect when a preset would change the design.
+
 ## Produce complete documents
 
 Keep essential content and navigation available when opened directly with JavaScript disabled. Render static content at build time. Pineapple expands CMS templates during rendering on supported destinations. Include a doctype, document language, UTF-8, viewport, real page title and description. Keep CSS inside the exported document for portability. Reuse the same source stylesheet while authoring. See [the export checklist](references/export.md) for SEO, images and file paths.

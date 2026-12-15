@@ -30,7 +30,30 @@ MEASURE = """async () => {
     const s = getComputedStyle(e)
     type[key] = [s.fontFamily, s.fontSize, s.fontWeight, s.lineHeight]
   }
+  // Compare like variants within a region. Allow a hero and a regular action
+  // to share classes but have different heights on the reference page.
+  const buttons = new Map()
+  const actions = 'a[href], button'
+  for (const el of document.querySelectorAll(actions)) {
+    if (!visible(el) || !el.checkVisibility({opacityProperty: true, visibilityProperty: true}) ||
+        !el.textContent.trim() ||
+        el.matches(':disabled,[aria-controls],[aria-expanded],[aria-haspopup],[aria-pressed],[role="switch"],[role="tab"],[role="menuitem"],[type="reset"],[aria-disabled="true"]')) continue
+    const names = [...el.classList].sort()
+    if (!names.some(name => /^(btn|button|cta)(-|$)/.test(name))) continue
+    const region = el.closest('header,footer,main')?.localName || 'body'
+    const key = region + ' .' + names.join('.')
+    const s = getComputedStyle(el)
+    const appearance = [s.fontFamily, s.fontSize, s.fontWeight, s.lineHeight,
+      s.letterSpacing, s.textTransform, s.backgroundImage,
+      s.padding, s.minHeight, String(el.computedStyleMap().get('height')), s.gap,
+      s.borderRadius, s.borderTop, s.borderRight, s.borderBottom, s.borderLeft,
+      s.boxShadow, s.color, s.backgroundColor]
+    if (!buttons.has(key)) buttons.set(key, [])
+    buttons.get(key).push(appearance)
+  }
   return {
+    buttons: Object.fromEntries(buttons),
+    failedFonts: [...document.fonts].filter(f => f.status === 'error').length,
     overflow: root.scrollWidth - root.clientWidth,
     broken: all.filter(img => !img.naturalWidth && !/^(https?:)?\\/\\//i.test(img.getAttribute('src') || '')).length,
     empty: !document.body.innerText.trim(),
@@ -86,6 +109,8 @@ def render(files, pages, origin):
                         result = page.evaluate(MEASURE)
                         if result["overflow"] > 1:
                             item.issue("overflow", f"Horizontal overflow at {width}px", "error")
+                        if result["failedFonts"]:
+                            item.issue("font-load", f"Check {result['failedFonts']} failed font face(s) offline at {width}px")
                         if result["broken"]:
                             item.issue(
                                 "image-decode",
@@ -104,6 +129,13 @@ def render(files, pages, origin):
                                     "palette-drift",
                                     "Root color variables differ from the homepage",
                                 )
+                            for key, styles in result["buttons"].items():
+                                reference = base[width]["buttons"].get(key)
+                                if reference and any(style not in reference for style in styles):
+                                    item.issue(
+                                        "button-drift",
+                                        f"Compare {key} with the homepage at {width}px",
+                                    )
                             for selector, values in result["type"].items():
                                 if (
                                     selector in base[width]["type"]
