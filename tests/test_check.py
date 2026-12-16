@@ -50,6 +50,12 @@ class ExportChecks(unittest.TestCase):
         self.collections = report["collections"]
         return {row["code"] for row in report["findings"]}
 
+    def test_embedded_woff2_review(self):
+        self.change("</style>", "/* @font-face{src:url(data:font/woff2;base64,d09GMg==)} */</style>")
+        self.assertNotIn("embedded-font", self.findings("--strict", expected=0))
+        self.change("</style>", "@font-face{font-family:Demo;src:url(data:font/woff2;base64,d09GMg==)}</style>")
+        self.assertIn("embedded-font", self.findings(expected=0))
+
     def test_prepare_cms_example(self):
         self.site = self.site.parent / "cms"
         subprocess.run([sys.executable, str(ROOT / "examples/build.py"), "--cms", str(self.site)], check=True)
@@ -301,6 +307,45 @@ class ExportChecks(unittest.TestCase):
         shades = "".join(f".test{i}{{color:#{i:06x}}}" for i in range(15))
         self.change("</style>", shades + "</style>")
         self.assertIn("color-inventory", self.findings(expected=0))
+
+    @unittest.skipUnless(os.environ.get("RUN_BROWSER") == "1", "optional Chromium checks")
+    def test_responsive_transition_at_rest(self):
+        css = "@media(min-width:800px){.btn{border-radius:30px}}"
+        self.change("</style>", "@keyframes enter{from{color:lime}}main{animation:enter auto;animation-timeline:view()}.btn{animation:enter 30s;transition:border-radius 10s}" + css + "</style>")
+        home = self.site / "index.html"
+        home.write_text(home.read_text().replace("</style>", css + "</style>"))
+        self.assertNotIn("button-drift", self.findings("--browser", expected=0))
+
+    @unittest.skipUnless(os.environ.get("RUN_BROWSER") == "1", "optional Chromium checks")
+    def test_named_native_buttons(self):
+        home = self.site / "index.html"
+        action = '<button type="button" class="signup">Join</button>'
+        home.write_text(home.read_text().replace("</main>", action + "</main>"))
+        self.change("</main>", action.replace('type=', 'style="padding:20px" type=') + "</main>")
+        self.assertIn("button-drift", self.findings("--browser", expected=0))
+
+    @unittest.skipUnless(os.environ.get("RUN_BROWSER") == "1", "optional Chromium checks")
+    def test_button_variants_at_matching_widths(self):
+        self.change("</style>", "@media(max-width:420px){.btn{border-radius:32px}}</style>")
+        self.assertIn("button-drift", self.findings("--browser", expected=0))
+        self.change('class="btn"', 'class="btn btn-featured"')
+        self.assertNotIn("button-drift", self.findings("--browser", expected=0))
+
+    @unittest.skipUnless(os.environ.get("RUN_BROWSER") == "1", "optional Chromium checks")
+    def test_button_geometry_and_hidden_duplicates(self):
+        self.change("</main>", '<svg width="80" height="40"><a href="/"><text y="20">Back</text></a></svg></main>')
+        self.change("</main>", '<button type="button" class="btn" style="padding:0"><svg><title>Next</title></svg></button></main>')
+        self.change("</main>", '<div style="opacity:0"><a href="/" class="btn" style="padding:0">Copy</a></div></main>')
+        self.assertNotIn("button-drift", self.findings("--browser", expected=0))
+        for css in [
+            "height:96px", "font-style:italic", "text-decoration:underline", "width:100%", "max-width:230px", "box-sizing:content-box", "display:inline", "align-items:flex-start", "gap:5px", "border-bottom:12px solid blue", "letter-spacing:5px",
+            "text-transform:uppercase", "background-image:linear-gradient(red,blue)",
+        ]:
+            with self.subTest(css=css):
+                rule = ".btn{" + css + "}</style>"
+                self.change("</style>", rule)
+                self.assertIn("button-drift", self.findings("--browser", expected=0))
+                self.change(rule, "</style>")
 
     @unittest.skipUnless(os.environ.get("RUN_BROWSER") == "1", "optional Chromium checks")
     def test_script_free_rendering(self):

@@ -27,6 +27,23 @@ Replace example domains with confirmed public HTTPS URLs. If the destination is 
 
 Include the actual share image, commonly a 1200 × 630 PNG or JPEG. Keep the main subject clear when cropped. Use a suitable site-wide default only if it represents the page. Verify image accessibility without a login after upload. Confirm all metadata on the **outer page** in the destination and in its served HTML. An embedded document's head may never reach crawlers. Replacing an HTML draft may preserve earlier SEO settings. Check them separately.
 
+## Font delivery
+
+```css
+:root {
+  --font-heading: "Example Display", Arial, sans-serif;
+  --font-body: "Example Text", Arial, sans-serif;
+}
+body { font-family: var(--font-body) }
+h1, h2, h3, h4, h5, h6 { font-family: var(--font-heading) }
+button, input, textarea, select { font-family: inherit }
+```
+
+- Replace the example families with the approved names. Check the text across languages, including accented letters, punctuation and numerals. Keep fallbacks in every stack.
+- For licensed local fonts, share one WOFF2 asset per actual face or variable range across routes. Declare its real family, weight, style and `font-display: swap` in the shared CSS included in each document. Use stable root-relative asset paths and include required licenses. Repeating base64 fonts in HTML prevents independent caching.
+- Use one source per face. Remove duplicate provider links, imports and loaders when bundling local files. If an external provider is required, request only used weights and styles. Check provider access separately when the preflight runs offline.
+- Keep custom display exceptions explicit. Leave destination-specific variables and metadata to the importer. Confirm the destination preserves the source stacks and can change both roles in a disposable preview.
+
 ## Images and media
 
 - Supply each file used by HTML, responsive sources, icons, video posters and CSS backgrounds. Include fonts you can redistribute, or use reliable HTTPS sources with fallbacks. Check usage rights. Give each distinct local file a unique, stable basename so file pickers can resolve it unambiguously.

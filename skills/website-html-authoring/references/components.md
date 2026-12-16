@@ -15,6 +15,49 @@ A button-shaped link still navigates. Keep text links in prose and ordinary menu
 
 Use one button component with shared filled, outlined and text variants. Define small, medium and large sizes through the same typography, padding and icon rules. Keep focus, hover, selected and disabled styling consistent. Confirm labels can wrap and actions remain easy to activate on phones.
 
+## Shared buttons
+
+Keep the shared button rule in the same stylesheet source across routes. Include that CSS in each exported HTML file. Use a stable class such as `.btn` on action links and action buttons. Use separate classes for variants and intentional exceptions. Leave menu toggles, gallery arrows, ordinary navigation and whole cards outside this group.
+
+```css
+:root {
+  --button-radius: 6px;
+  --button-padding: 12px 22px;
+  --button-height: 48px;
+}
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: .5em;
+  box-sizing: border-box;
+  max-width: 100%;
+  min-height: var(--button-height);
+  padding: var(--button-padding);
+  border: 1px solid transparent;
+  border-radius: var(--button-radius);
+  font: 600 1rem/1.4 var(--font-body, sans-serif);
+  text-align: center;
+  text-decoration: none;
+  overflow-wrap: anywhere;
+}
+.btn-primary { background: var(--primary); color: var(--on-primary, var(--surface)); }
+.btn-outline { background: transparent; color: var(--ink); border-color: currentColor; }
+.btn:focus-visible { outline: 3px solid var(--ink); outline-offset: 3px; }
+@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+  .btn:not(:where(:disabled, [aria-disabled="true"])):hover { transform: translateY(-1px); }
+}
+@media (max-width: 480px) {
+  :root { --button-padding: 12px 16px; }
+}
+```
+
+Use real palette variables and available font weights. The outline example assumes a light surface. Check contrasting foreground and focus colors separately on dark surfaces. Choose Clean for color-only feedback, Lift for subtle upward movement, or Bold for a raised edge that presses down. Keep outlines and keyboard focus independent of decorative shadows. Do not require motion to show feedback.
+
+Keep exact custom values when presets would round them. Prefer symmetric padding and a minimum height when they fit the design. Leave complex artwork, asymmetric spacing and responsive overrides in the source. Keep the label, URL, event, icon and placement local. Avoid inline styles or `!important` for shared settings. Never generate importer metadata to force a match.
+
+Where supported, a new website can infer defaults from a clear repeated homepage pattern. Verify support on the actual destination. Preserve existing themes, ambiguous patterns and deliberate exceptions. Check that changing only shape, spacing, interaction or label weight preserves the others. See [preflight](../../website-html-preflight/SKILL.md).
+
 ## Icons
 
 Use one consistent icon family. React Feather is an option for React sources. Export its rendered inline SVG so the icon works without a React runtime. Plain SVG works too. Preserve the viewBox, use `currentColor` for monochrome strokes or fills, and align size and stroke weight across controls. Preserve brand artwork and check asset licenses.
