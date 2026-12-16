@@ -145,7 +145,7 @@ class CollectionChecks:
         if kind:
             if len(stack) == self.depth + 2:
                 self.roots[kind] += 1
-            if tag == "a" and a.get("href") and "data-pb-href" not in a and not a["href"].startswith("#"):
+            if tag in ("a", "area") and a.get("href") and "data-pb-href" not in a and not a["href"].startswith("#"):
                 self.page.refs.append(("link", a["href"].strip()))
             # A bound picture replaces every placeholder source during import.
             if tag == "source" and stack[-1][0] == "picture":

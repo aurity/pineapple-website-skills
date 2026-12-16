@@ -189,7 +189,7 @@ class Page(HTMLParser):
                 url.partition("?")[2]
             ):
                 self.issue("map-key", "Remove the Google Maps API key before export", "error")
-        if tag == "a" and "href" in a:
+        if tag in ("a", "area") and "href" in a:
             self.refs.append(("link", a["href"]))
         if tag == "a" and "href" not in a and not a.get("id"):
             self.issue("link", "Anchor without destination")
@@ -405,7 +405,7 @@ def inventory(root):
     return files
 
 
-def check(root, origin="", browser=False):
+def check(root, origin="", browser=False, source_hosts=()):
     files = inventory(root)
     pages = {}
     for name in sorted(files):
@@ -515,7 +515,7 @@ def check(root, origin="", browser=False):
     if browser:
         from render import render
 
-        render(files, pages, origin)
+        render(files, pages, origin, source_hosts)
     findings = {f for p in pages.values() for f in p.findings}
     for name, paths in media.items():
         if len(paths) > 1:
@@ -535,6 +535,8 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("site", type=Path, help="Folder of exported pages and assets")
     parser.add_argument("--origin", default="", help="Treat this HTTPS origin as the local export")
+    parser.add_argument("--source-host", action="append", default=[],
+                        help="With --browser, flag navigation to a previous hostname (repeatable)")
     parser.add_argument("--expect-event", action="append", default=[], help="Require this exact click event (repeatable)")
     parser.add_argument("--expect-collection", action="append", choices=FIELDS, default=[],
                         help="Require this CMS source in the export (repeatable)")
@@ -549,8 +551,12 @@ def main():
     origin = args.origin.rstrip("/")
     if origin and not re.fullmatch(r"https://[A-Za-z0-9.-]+(?::\d+)?", origin):
         parser.error("Use an HTTPS origin without a path")
+    if args.source_host and not args.browser:
+        parser.error("Use --browser with --source-host to check actual URL resolution")
+    if any(not re.fullmatch(r"[\w-]+(?:[.][\w-]+)*[.]?", host) for host in args.source_host):
+        parser.error("Use a previous hostname without a scheme, port or path")
     try:
-        report = check(args.site.resolve(), origin, args.browser)
+        report = check(args.site.resolve(), origin, args.browser, args.source_host)
     except (OSError, ValueError, ImportError, RuntimeError) as exc:
         parser.error(str(exc))
     sources = {row["source"] for row in report["collections"]}

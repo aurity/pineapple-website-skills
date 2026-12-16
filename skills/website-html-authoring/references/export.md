@@ -27,6 +27,12 @@ Replace example domains with confirmed public HTTPS URLs. If the destination is 
 
 Include the actual share image, commonly a 1200 × 630 PNG or JPEG. Keep the main subject clear when cropped. Use a suitable site-wide default only if it represents the page. Verify image accessibility without a login after upload. Confirm all metadata on the **outer page** in the destination and in its served HTML. An embedded document's head may never reach crawlers. Replacing an HTML draft may preserve earlier SEO settings. Check them separately.
 
+## Navigation after migration
+
+Use the route inventory for links such as `/workshops?day=sat#times`. Use `#times` for a section on the current page. A canonical URL identifies a page for search. Keep the approved metadata and avoid using the previous domain to build navigation. Relative file paths can change meaning when a page moves to a different folder. Check nested pages and shared navigation carefully.
+
+After saving, reopen the draft and follow the homepage, a nested detail link and the return link. Check both the mobile and desktop menus. Confirm the browser stays on the intended site, with the expected path, query and section. Review explicit links to the previous site individually. Preserve intentional external services, downloads, phone, email, media and form destinations. Record any exceptions and never test by sending a real enquiry.
+
 ## Font delivery
 
 ```css

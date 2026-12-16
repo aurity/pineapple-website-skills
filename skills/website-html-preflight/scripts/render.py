@@ -81,7 +81,34 @@ MEASURE = """async () => {
 }"""
 
 
-def render(files, pages, origin):
+# The offline CSP disables base URLs. Resolve the authored base explicitly without visiting any links.
+SOURCE_LINKS = """
+hosts => {
+  const key = url => url.hostname.replace(/[.]$/, "")
+  const previous = new Set(hosts)
+  let invalid = 0
+  let count = 0
+  const parse = (href, base) => {
+    try { return new URL(href, base) }
+    catch { invalid++; return null }
+  }
+  const base = parse(document.querySelector("base[href]")?.getAttribute("href") ?? "", location.href) || location.href
+  const roots = [document, ...Array.from(document.querySelectorAll("template[data-pb-item],template[data-pb-empty]"), t => t.content)]
+  for (const root of roots) {
+    for (const link of root.querySelectorAll("a,area[href]")) {
+      if (root !== document && link.hasAttribute("data-pb-href")) continue
+      const href = link.getAttribute("href") ?? link.getAttributeNS("http://www.w3.org/1999/xlink", "href")
+      if (href == null) continue
+      const target = parse(href, base)
+      if (target && ["http:", "https:"].includes(target.protocol) && previous.has(key(target))) count++
+    }
+  }
+  return { count, invalid }
+}
+"""
+
+
+def render(files, pages, origin, source_hosts=()):
     try:
         from playwright.sync_api import Error, sync_playwright
     except ImportError as exc:
@@ -116,6 +143,17 @@ def render(files, pages, origin):
                 java_script_enabled=False, service_workers="block", offline=True
             )
             context.route("**/*", serve)
+            if source_hosts:
+                validator = context.new_page()
+                try:
+                    source_hosts = validator.evaluate(
+                        r'hosts => hosts.map(h => new URL("https://" + h).hostname.replace(/[.]$/, ""))',
+                        source_hosts,
+                    )
+                except Error as exc:
+                    raise ValueError("Invalid --source-host hostname") from exc
+                finally:
+                    validator.close()
             for item in sorted(pages.values(), key=lambda p: p.route != "/"):
                 page = context.new_page()
                 page.set_default_timeout(10000)
@@ -124,6 +162,13 @@ def render(files, pages, origin):
                         page.set_viewport_size({"width": width, "height": 900})
                         # Start at the target width so a resize transition cannot skew computed styles.
                         page.goto(HOST + "/" + quote(item.file), wait_until="load")
+                        if width == WIDTHS[0] and source_hosts:
+                            links = page.evaluate(SOURCE_LINKS, source_hosts)
+                            if links["invalid"]:
+                                item.issue("invalid-url", "Check invalid link or base URL", "error")
+                            count = links["count"]
+                            if count:
+                                item.issue("source-host", f"{count} link(s) still point to a previous site host", "error")
                         result = page.evaluate(MEASURE)
                         if result["overflow"] > 1:
                             item.issue("overflow", f"Horizontal overflow at {width}px", "error")

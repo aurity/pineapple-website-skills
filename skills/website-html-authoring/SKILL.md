@@ -55,4 +55,6 @@ Use flexible tracks, wrapping rows, intrinsic media sizes and natural document f
 
 Check keyboard access, visible focus, touch use, contrast, zoom and reduced motion. Avoid hover-only menus. Test the exported files at phone, tablet and desktop widths, including between presets. Recheck shared elements on an inner page. Use `website-html-preflight` if available.
 
+For a migration, use root-relative paths for internal links in the header, body, footer and collection templates. Keep intentionally external destinations explicit. Follow the [navigation checks](references/export.md#navigation-after-migration) after import.
+
 Deliver the HTML, required media and a short route list. Identify anything that still needs connection or verification in the destination. Keep preview, import and publishing separate.
