@@ -50,6 +50,57 @@ class ExportChecks(unittest.TestCase):
         self.collections = report["collections"]
         return {row["code"] for row in report["findings"]}
 
+    def test_migration_requires_browser_url_resolution(self):
+        result = subprocess.run([sys.executable, str(SCRIPT), str(self.site), "--source-host", "old.example"],
+                                capture_output=True, text=True, check=False)
+        self.assertEqual(result.returncode, 2)
+        self.assertIn("--browser", result.stderr)
+
+    @unittest.skipUnless(os.environ.get("RUN_BROWSER") == "1", "optional Chromium checks")
+    def test_migration_rejects_invalid_browser_hostname(self):
+        result = subprocess.run(
+            [sys.executable, str(SCRIPT), str(self.site), "--browser", "--source-host", "999.999.999.999"],
+            capture_output=True, text=True, check=False, timeout=60,
+        )
+        self.assertEqual(result.returncode, 2)
+        self.assertIn("Invalid --source-host", result.stderr)
+
+    @unittest.skipUnless(os.environ.get("RUN_BROWSER") == "1", "optional Chromium checks")
+    def test_migration_host_checks_navigation_only(self):
+        flags = ("--browser", "--source-host", "OLD.example", "--source-host", "www.old.example")
+        self.change("</main>", """
+          <a href="/?next=old.example">Home</a><a href="mailto:a@old.example">Email</a>
+          <a href="https://old.example.other/">External</a><img alt="Logo" src="https://old.example/a.jpg">
+          </main>""")
+        self.assertNotIn("source-host", self.findings(*flags, expected=0))
+        for href in ("//old.example/a", "http://www.old.example:80/", "https://OLD.example./?q=private",
+                     "https:///old.example/work", "https://faß.de/"):
+            with self.subTest(href=href):
+                self.change("</main>", f'<a href="{href}">Archive</a></main>')
+                self.assertIn("source-host", self.findings(*flags, "--source-host", "xn--fa-hia.de"))
+                self.change(f'<a href="{href}">Archive</a>', "")
+
+    @unittest.skipUnless(os.environ.get("RUN_BROWSER") == "1", "optional Chromium checks")
+    def test_migration_malformed_url_and_svg(self):
+        self.change("</main>", """
+        <a href="https://old.example:bad/">Broken</a>
+        <svg xmlns:xlink="http://www.w3.org/1999/xlink"><a xlink:href="//old.example/"><text>Logo</text></a></svg>
+        </main>""")
+        codes = self.findings("--browser", "--source-host", "old.example")
+        self.assertTrue({"invalid-url", "source-host"} <= codes)
+        self.assertNotIn("render", codes)
+
+    @unittest.skipUnless(os.environ.get("RUN_BROWSER") == "1", "optional Chromium checks")
+    def test_migration_collection_navigation(self):
+        guide = ROOT / "skills/website-html-authoring/references/pineapple-cms.md"
+        posts = guide.read_text().split("```html")[1].split("```")[0]
+        image_map = '<map name="fallback"><area href="//old.example/work" alt="Work"></map>'
+        self.change("</main>", posts.replace("No posts yet.", image_map) + "</main>")
+        self.assertIn("source-host", self.findings("--browser", "--source-host", "old.example"))
+        self.change(image_map, '<a href="#contact">Contact</a>')
+        self.change("<head>", '<head><base href="https://old.example/"><base href="/">')
+        self.assertIn("source-host", self.findings("--browser", "--source-host", "old.example"))
+
     def test_embedded_woff2_review(self):
         self.change("</style>", "/* @font-face{src:url(data:font/woff2;base64,d09GMg==)} */</style>")
         self.assertNotIn("embedded-font", self.findings("--strict", expected=0))

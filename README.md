@@ -71,6 +71,8 @@ Errors include broken local references and missing required page information. Re
 
 ### Optional browser check
 
+For site migrations, add `--browser --source-host old.example --source-host www.old.example` for the previous hosts that should no longer receive navigation. The offline browser checks link destinations in each page and its collection templates without opening them. Check the original export and a local copy of the saved pages with shared navigation included.
+
 These commands use a local Python environment on macOS or Linux. Installation needs internet access. Rendering uses local files with site scripts disabled and inline styles enabled.
 
 ```sh
