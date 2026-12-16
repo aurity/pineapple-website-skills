@@ -51,6 +51,8 @@ body { background: var(--paper); color: var(--ink); }
 footer { background: var(--dark); color: var(--surface); }
 ```
 
+Check roles that start with identical colors. A button label and a card surface may both start white and need to change independently. An importer can group them by the original color value even with different variable names. Change Surface in a test copy, inspect the actual label and hover colors, and flag any unintended link before handoff. Preserve the approved palette.
+
 Use a separate foreground such as `--on-primary` when button text should remain independent of the surface color. Use `currentColor` for icons that follow text. Keep intentional logo and artwork colors intact. Define hover, focus and selected states centrally. Derive tints, overlays and shadows from existing roles when appropriate. Preserve visible keyboard focus and a non-color cue for links, errors and selection.
 
 Keep button variants connected to the same palette. Check filled labels against their fill, outlined labels and edges against the surrounding surface, and keyboard focus against adjacent colors. Test a primary color change on a nested page and in the shared header. Spacing, corners, icons and motion should stay intact. Use the [button guidance](../website-html-authoring/references/components.md#shared-buttons) when available.

@@ -20,6 +20,8 @@ Use one font stack per shared role. Set `--font-heading` and `--font-body` on `:
 
 Build [shared buttons](references/components.md#shared-buttons) from the same palette, label style, spacing and shape tokens. Give recurring actions a stable class. Keep a hero's extra height or phone layout local. Use the original effect when a preset would change the design.
 
+Define shared heading and body styles in one stylesheet. Keep mobile adjustments in media queries or fluid sizes. Avoid inline sizes, weights and `!important` on recurring headings and paragraphs. Reserve a local element or span style for an intentional exception. Use the site's text fonts for editable SVG labels where possible.
+
 ## Produce complete documents
 
 Keep essential content and navigation available when opened directly with JavaScript disabled. Render static content at build time. Pineapple expands CMS templates during rendering on supported destinations. Include a doctype, document language, UTF-8, viewport, real page title and description. Keep CSS inside the exported document for portability. Reuse the same source stylesheet while authoring. See [the export checklist](references/export.md) for SEO, images and file paths.
