@@ -388,3 +388,14 @@ class TemplateChecks(unittest.TestCase):
                 "</figure>", f"</{wrapper}><figcaption>Front</figcaption></figure>")
             self.write("work/gates/garden-gate", self.project.replace(gallery, wrapped + wrapped.replace("Front", "Side")))
             self.assertTrue({"cms-caption", "cms-value"} <= self.check(expected=1))
+
+    def test_figure_can_own_both_gallery_and_caption(self):
+        gallery = re.search(r'<div data-pb-gallery=.*?</div>', self.project, re.S).group()
+        figure = gallery.replace('<div data-pb-gallery="Photos" data-pb-part="Photos">', '').replace(
+            "<figure>", '<figure data-pb-gallery="Photos">').replace(
+            "</figure>", "<figcaption>Front</figcaption></figure>").replace("</div>", "")
+        path = "work/gates/garden-gate"
+        self.write(path, self.project.replace(gallery, figure * 2))
+        self.assertNotIn("cms-value", self.check())
+        self.write(path, self.project.replace(gallery, figure + figure.replace("Front", "Rear")))
+        self.assertIn("cms-value", self.check(expected=1))

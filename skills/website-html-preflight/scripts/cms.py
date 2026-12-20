@@ -93,10 +93,10 @@ class CollectionChecks:
     def caption_owner(self, *, row):
         for depth in range(len(self.page.stack) - 1, -1, -1):
             tag, props, _ = self.page.stack[depth]
-            if "data-pb-gallery" in props:
-                break
             if ("data-pb-photo-row" in props if row else tag == "figure"):
                 return self.caption_slots.get(depth)
+            if "data-pb-gallery" in props:
+                break
         return None
 
     def finish_caption(self, tag, props, text):
