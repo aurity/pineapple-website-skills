@@ -103,16 +103,22 @@ class CollectionChecks:
                     or any({"data-pb-collection", "data-pb-gallery"}.intersection(props) for _, props, _ in stack)):
                 self.page.issue("cms-content", "Use a unique content key on a separate main section", "error")
             self.index_content.add(key)
-        if any("data-pb-index-content" in props for _, props, _ in stack) and (
+        rich_parent = any("data-pb-index-content" in props for _, props, _ in stack)
+        if (rich_parent or "data-pb-index-content" in a) and any(key.startswith("on") for key in a):
+            self.page.issue("cms-content", "Keep event handlers outside preserved rich copy", "error")
+        if rich_parent and (
             tag in ("script", "style", "iframe", "object", "embed")
             or {"data-pb-index-content", "data-pb-collection", "data-pb-part", "data-pb-field", "data-pb-gallery"}.intersection(a)
         ):
             self.page.issue("cms-content", "Keep fields, lists and active content outside rich copy", "error")
         if "data-pb-index-list" in a:
             key = a["data-pb-index-list"]
-            if not key or key in self.index_lists or a.get("data-pb-collection") not in ("pages", "posts"):
+            if (not key or key in self.index_lists or a.get("data-pb-collection") not in ("pages", "posts")
+                    or not any(t == "main" for t, _, _ in stack)):
                 self.page.issue("cms-index-list", "Use a unique index list key on a page or post list", "error")
-            self.index_lists[key] = a.get("data-pb-collection")
+            # Fixed lists keep each item's scope. Field-driven lists share the layout's binding.
+            field = a.get("data-pb-category-field")
+            self.index_lists[key] = (a.get("data-pb-collection"), field, a.get("data-pb-template-path") if field else None)
         if tag == "img" or "data-pb-photo-source" in a:
             # A designed gallery can repeat the same photos in thumbnails and slides.
             in_source = False
@@ -259,7 +265,7 @@ class CollectionChecks:
                 self.error("category", "Put the connected category list inside main")
             self.filters.append(a)
             if not draft and not hidden:
-                self.visible_filters.add((a["data-pb-category-field"], path))
+                self.visible_filters.add((a["data-pb-category-field"], path, a.get("data-pb-index-list", "").strip()))
         elif path and a.get("data-pb-category", "").strip():
             self.fixed_categories.add((path, a["data-pb-category"].strip().lower()))
         size = a.get("data-pb-page-size")
@@ -298,6 +304,8 @@ class CollectionChecks:
 
     def child(self, tag, a):
         stack = self.page.stack
+        if CONNECTIONS.intersection(a):
+            self.error("card-field", "Use record bindings inside cards and keep editable fields on the detail page")
         if "data-pb-collection" in a or OPTIONS.intersection(a):
             self.error("nested", "Keep lists separate and set options only on the wrapper")
         markers = MARKERS.intersection(a)
@@ -479,10 +487,10 @@ def check_templates(pages, complete=False):
             for listing in layout.cms.filters:
                 field = listing["data-pb-category-field"]
                 target = listing.get("data-pb-template-path")
-                if (field, target) not in layout.cms.visible_filters:
+                if (field, target, listing.get("data-pb-index-list", "").strip()) not in layout.cms.visible_filters:
                     layout.issue("cms-draft-filter", "Check that the template's category list should remain hidden or in draft")
                     continue
-                visible = (field, target) in page.cms.visible_filters
+                visible = (field, target, listing.get("data-pb-index-list", "").strip()) in page.cms.visible_filters
                 if not visible:
                     page.issue("cms-list-binding", "Keep the template’s category field and visible item list on the index", "error")
                 options = layout.cms.choices.get(field)
@@ -513,7 +521,7 @@ def check_templates(pages, complete=False):
             for listing in layout.cms.filters:
                 target = listing.get("data-pb-template-path")
                 field = listing["data-pb-category-field"]
-                if (field, target) not in layout.cms.visible_filters:
+                if (field, target, listing.get("data-pb-index-list", "").strip()) not in layout.cms.visible_filters:
                     continue
                 options = layout.cms.choices.get(field, set())
                 vocabulary[target].update(options)

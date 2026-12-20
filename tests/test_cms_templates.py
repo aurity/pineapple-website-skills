@@ -316,3 +316,34 @@ class TemplateChecks(unittest.TestCase):
             "</figure>", '</figure><img src="/images/studio.png" alt="Thumbnail" width="50" height="50">')
         self.write(path, self.project.replace("</main>", designed + "</main>"))
         self.assertNotIn("cms-value", self.check())
+
+    def test_preserved_copy_rejects_handlers_on_container_or_child(self):
+        for content in ('<div data-pb-index-content="intro" onclick="demo()">Text</div>',
+                        '<div data-pb-index-content="intro"><button onclick="demo()">More</button></div>'):
+            self.write("work/gates", self.category.replace("</main>", content + "</main>"))
+            file = self.site / "work/category-layout/index.html"
+            if "data-pb-index-content" not in file.read_text():
+                file.write_text(file.read_text().replace("</main>", '<div data-pb-index-content="intro"></div></main>'))
+            self.assertIn("cms-content", self.check(expected=1))
+
+    def test_card_cannot_define_editable_fields(self):
+        for key in ("data-pb-field", "data-pb-gallery"):
+            self.write("work/gates", self.category.replace("<article>", f'<article {key}="Example">'))
+            self.assertIn("cms-card-field", self.check(expected=1))
+
+    def test_dynamic_list_keys_keep_their_target(self):
+        layout = self.site / "work/category-layout/index.html"
+        self.write("work/other",
+                   '<body data-pb-cms-layout data-pb-model="Other"><main><h1 data-pb-field="Name">Other</h1>'
+                   '<span data-pb-field="Category">Gates</span></main></body>')
+
+        def add_lists(source, first, second):
+            original = re.search(r"<section .*?</section>", source, re.S).group()
+            lists = original.replace("<section ", f'<section data-pb-index-list="{first}" ')
+            lists += original.replace("<section ", f'<section data-pb-index-list="{second}" ').replace(
+                "/work/project-layout", "/work/other")
+            return source.replace(original, lists)
+
+        layout.write_text(add_lists(layout.read_text(), "projects", "other"))
+        self.write("work/gates", add_lists(self.category, "other", "projects"))
+        self.assertIn("cms-index-list", self.check(expected=1))
