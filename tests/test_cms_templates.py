@@ -372,3 +372,19 @@ class TemplateChecks(unittest.TestCase):
         self.write("work/gates/garden-gate", self.project.replace(">Gates<", ">Doors<"))
         self.assertNotIn("cms-unknown-tag", self.check())
         self.assertEqual(len(self.report["collections"]), 2)
+
+    def test_template_id_is_not_a_list_scope(self):
+        self.write("", """<body><main><h1>List</h1>
+            <section data-pb-collection="pages" data-pb-template-id="private-id">
+              <template data-pb-item><a data-pb-href="url" data-pb-text="title"></a></template>
+            </section></main></body>""")
+        self.assertIn("cms-body", self.check(expected=1))
+        self.assertNotIn("private-id", json.dumps(self.report))
+
+    def test_wrapped_photos_preserve_caption_conflict_check(self):
+        gallery = re.search(r'<div data-pb-gallery=.*?</div>', self.project, re.S).group()
+        for wrapper in ("picture", "a"):
+            wrapped = gallery.replace("<img", f"<{wrapper}><img").replace(
+                "</figure>", f"</{wrapper}><figcaption>Front</figcaption></figure>")
+            self.write("work/gates/garden-gate", self.project.replace(gallery, wrapped + wrapped.replace("Front", "Side")))
+            self.assertTrue({"cms-caption", "cms-value"} <= self.check(expected=1))

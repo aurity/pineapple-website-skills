@@ -93,6 +93,8 @@ class CollectionChecks:
     def caption_owner(self, *, row):
         for depth in range(len(self.page.stack) - 1, -1, -1):
             tag, props, _ = self.page.stack[depth]
+            if "data-pb-gallery" in props:
+                break
             if ("data-pb-photo-row" in props if row else tag == "figure"):
                 return self.caption_slots.get(depth)
         return None
@@ -151,8 +153,9 @@ class CollectionChecks:
                     elif a.get("src"):
                         photos = gallery["source"] if in_source else gallery["images"]
                         row = self.caption_owner(row=True)
-                        figure = self.caption_owner(row=False) if stack[-1][0] == "figure" else None
-                        photos.append((a["src"], a.get("alt", ""), a.get("data-pb-crop", ""), row, figure))
+                        figure = self.caption_owner(row=False)
+                        photos.append((a["src"], a.get("alt", ""), a.get("data-pb-crop", ""),
+                                       row, figure, stack[-1][0] == "figure"))
                     break
                 in_source |= "data-pb-photo-source" in props
         if "data-pb-part" in a:
@@ -227,6 +230,8 @@ class CollectionChecks:
         if any(key in ("data-pb-template-path", "data-pb-category-field", "data-pb-input", "data-pb-gallery", "data-pb-part")
                and value and value != value.strip() for key, value in attrs):
             self.page.issue("cms-whitespace", "Remove leading and trailing whitespace from connection keys", "error")
+        if tag != "body" and {"data-pb-template-id", "data-pb-model", "data-pb-cms-layout"}.intersection(keys):
+            self.page.issue("cms-body", "Keep model, layout and template ID on body. Lists use the saved template path", "error")
         if tag != "body" and any(k == "data-pb-template-path" for k, _ in attrs) and not any(
             k == "data-pb-collection" for k, _ in attrs
         ):
@@ -420,10 +425,17 @@ def import_paths(pages):
     return paths
 
 
-def gallery_values(gallery):
+def gallery_values(page, gallery):
     photos = gallery["source"] if gallery["source"] is not None else gallery["images"]
-    return [(src, alt, crop, (row or {}).get("row", (figure or {}).get("figure", "")))
-            for src, alt, crop, row, figure in photos]
+    values = []
+    for src, alt, crop, row, figure, direct in photos:
+        caption = (row or {}).get("row")
+        if caption is None:
+            caption = (figure or {}).get("figure", "")
+            if caption and not direct:
+                page.issue("cms-caption", "Place the photo directly in its figure or use a photo row caption for refresh")
+        values.append((src, alt, crop, caption))
+    return values
 
 
 def check_templates(pages, complete=False):
@@ -464,7 +476,7 @@ def check_templates(pages, complete=False):
             else:
                 page.issue("cms-example", "Confirm this legacy example should be a row or mark a separate layout")
         for copies in cms.galleries.values():
-            photos = [gallery_values(g) for g in copies]
+            photos = [gallery_values(page, g) for g in copies]
             if any(value != photos[0] for value in photos[1:]):
                 page.issue("cms-value", "Keep the same ordered photos on repeated galleries", "error")
         if cms.parts - cms.fields.keys():
