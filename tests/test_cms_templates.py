@@ -245,3 +245,13 @@ class TemplateChecks(unittest.TestCase):
         file = self.site / "work/category-layout/index.html"
         file.write_text(file.read_text().replace(">Gates<", ">Doors<").replace('="Gates"', '="Doors"'))
         self.assertIn("cms-choice", self.check(expected=1))
+
+    def test_non_category_choice_uses_template_options(self):
+        field = '<span data-pb-field="Wood" data-pb-input="choice" data-pb-options="Oak|Ash">Oak</span>'
+        file = self.site / "work/project-layout/index.html"
+        file.write_text(file.read_text().replace("</main>", field + "</main>"))
+        for variant in (field.replace("Oak", "Beech"), '<span data-pb-field="Wood">Beech</span>'):
+            self.write("work/gates/garden-gate", self.project.replace("</main>", variant + "</main>"))
+            self.assertIn("cms-choice", self.check(expected=1))
+        self.write("work/gates/garden-gate", self.project.replace("</main>", field.replace(">Oak<", "><") + "</main>"))
+        self.assertNotIn("cms-choice", self.check())

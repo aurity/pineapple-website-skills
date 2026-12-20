@@ -416,6 +416,15 @@ def check_templates(pages, complete=False):
                 continue
             if page.cms.body.get("data-pb-model") != layout.cms.body.get("data-pb-model"):
                 page.issue("cms-model", "Use the same model name on the item and layout", "error")
+            for field, options in layout.cms.choices.items():
+                value = page.cms.values.get(field, "").lower()
+                if value and value not in options:
+                    page.issue("cms-choice", "Use a value from the shared template’s choices", "error")
+                if field in page.cms.choices and page.cms.choices[field] != options:
+                    page.issue("cms-options", "Keep the item's choices in sync with the shared template")
+            for field in layout.cms.fields.keys() & page.cms.fields.keys():
+                if (page.cms.inputs[field] or "text") != (layout.cms.inputs[field] or "text"):
+                    page.issue("cms-input", "Check that item input modes match the shared template")
             for listing in layout.cms.filters:
                 field = listing["data-pb-category-field"]
                 target = listing.get("data-pb-template-path")
@@ -429,9 +438,9 @@ def check_templates(pages, complete=False):
                 value = page.cms.values.get(field)
                 if not options:
                     continue
-                if not value or value.lower() not in options:
-                    page.issue("cms-choice", "Use a category from the template’s choice options", "error")
-                elif visible:
+                if not value:
+                    page.issue("cms-choice", "Select a category on the connected index", "error")
+                elif visible and value.lower() in options:
                     if paths[page].endswith("/index") and paths[page] != "/index":
                         category_homes[target, value.lower()].add(page)
                     else:
