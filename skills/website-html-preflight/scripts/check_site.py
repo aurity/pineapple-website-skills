@@ -37,10 +37,12 @@ CLOSES_PARAGRAPH = set(
     "address article aside blockquote details div dl fieldset figcaption figure footer form "
     "h1 h2 h3 h4 h5 h6 header hgroup hr main menu nav ol p pre search section table ul".split()
 )
+# A new sibling closes the previous entry only within the same list/table.
+DEFINITIONS = ({"dt", "dd"}, {"dl"})
+CELLS = ({"th", "td"}, {"tr", "table"})
 IMPLIED_END = {
-    "li": {"li"}, "dt": {"dt", "dd"}, "dd": {"dt", "dd"},
-    "th": {"td", "th", "tr"}, "td": {"td", "th", "tr"},
-    "tr": {"tr"}, "p": CLOSES_PARAGRAPH,
+    "li": ({"li"}, {"ul", "ol", "menu"}), "dt": DEFINITIONS, "dd": DEFINITIONS,
+    "th": CELLS, "td": CELLS, "tr": ({"tr"}, {"table", "thead", "tbody", "tfoot"}),
 }
 
 
@@ -89,8 +91,16 @@ class Page(HTMLParser):
         self.findings.append((self.file, level, code, detail))
 
     def handle_starttag(self, tag, attrs):
-        while self.stack and tag in IMPLIED_END.get(self.stack[-1][0], ()):
-            self.handle_endtag(self.stack[-1][0])
+        if tag in IMPLIED_END:
+            siblings, boundaries = IMPLIED_END[tag]
+            for parent, _, _ in reversed(self.stack):
+                if parent in boundaries or parent == "template":
+                    break
+                if parent in siblings:
+                    self.handle_endtag(parent)
+                    break
+        if tag in CLOSES_PARAGRAPH and self.stack and self.stack[-1][0] == "p":
+            self.handle_endtag("p")
         self.cms.start(tag, attrs)
         if tag in VOID:
             self.cms.close(len(self.stack))

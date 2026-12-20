@@ -52,6 +52,7 @@ MARKERS = {"data-pb-item", "data-pb-empty"}
 BINDINGS = {"data-pb-text", "data-pb-src", "data-pb-href"}
 ATTRIBUTES = OPTIONS | MARKERS | BINDINGS | {"data-pb-collection"}
 CONNECTIONS = {
+    "data-pb-index-content", "data-pb-index-list",
     "data-pb-template-path", "data-pb-template-id", "data-pb-cms-layout", "data-pb-model",
     "data-pb-field", "data-pb-field-type", "data-pb-input", "data-pb-options", "data-pb-gallery", "data-pb-part",
 }
@@ -73,6 +74,8 @@ class CollectionChecks:
         self.fields = {}
         self.values = {}
         self.images = {}
+        self.index_content = set()
+        self.index_lists = {}
         self.parts = set()
         self.filters = []
         self.visible_filters = set()
@@ -91,6 +94,23 @@ class CollectionChecks:
             self.body = a
         if stack and "data-pb-field" in stack[-1][1]:
             self.page.issue("cms-leaf", "Connect a plain text leaf or a single image", "error")
+        if "data-pb-index-content" in a:
+            key = a["data-pb-index-content"]
+            if (not key or key in self.index_content or tag not in ("div", "section", "article", "nav", "aside")
+                    or not any(t == "main" for t, _, _ in stack)
+                    or any({"data-pb-collection", "data-pb-gallery"}.intersection(props) for _, props, _ in stack)):
+                self.page.issue("cms-content", "Use a unique content key on a separate main section", "error")
+            self.index_content.add(key)
+        if any("data-pb-index-content" in props for _, props, _ in stack) and (
+            tag in ("script", "style", "iframe", "object", "embed")
+            or {"data-pb-index-content", "data-pb-collection", "data-pb-part", "data-pb-field", "data-pb-gallery"}.intersection(a)
+        ):
+            self.page.issue("cms-content", "Keep fields, lists and active content outside rich copy", "error")
+        if "data-pb-index-list" in a:
+            key = a["data-pb-index-list"]
+            if not key or key in self.index_lists or a.get("data-pb-collection") not in ("pages", "posts"):
+                self.page.issue("cms-index-list", "Use a unique index list key on a page or post list", "error")
+            self.index_lists[key] = a.get("data-pb-collection")
         if "data-pb-part" in a:
             self.parts.add(a["data-pb-part"])
         for key in ("data-pb-field", "data-pb-gallery"):
@@ -452,6 +472,12 @@ def check_templates(pages, complete=False):
                         category_homes[target, value.lower()].add(page)
                     else:
                         page.issue("cms-folder-home", "Map this category to a non-root folder home for automatic placement")
+            if page.cms.index_lists != layout.cms.index_lists:
+                page.issue("cms-index-list", "Match the template’s index list keys and sources", "error")
+            if page.cms.index_content - layout.cms.index_content:
+                page.issue("cms-content", "Restore the item’s rich content containers on the layout", "error")
+            if layout.cms.index_content - page.cms.index_content:
+                page.issue("cms-incomplete", "Confirm missing per-item rich content should be empty")
             if page.cms.fields.items() - layout.cms.fields.items():
                 page.issue("cms-schema", "Restore missing or changed item fields on the layout", "error")
             if layout.cms.fields.keys() - page.cms.fields.keys():

@@ -269,3 +269,28 @@ class TemplateChecks(unittest.TestCase):
             for fields in (other + choice, choice + other):
                 self.write("work/simple", f'<body data-pb-model="Table" data-pb-cms-layout><main><h1>Wood</h1>{fields}</main></body>')
                 self.assertIn(finding, self.check(expected=1))
+
+    def test_implied_siblings_close_nested_paragraphs_in_scope(self):
+        for route in ("work/project-layout", "work/gates/garden-gate"):
+            file = self.site / route / "index.html"
+            file.write_text(file.read_text().replace("</main>", """
+                <ul><li><p data-pb-field="A">First<li><p data-pb-field="B">Second</ul>
+                <dl><dt><p data-pb-field="A">First<dd><p data-pb-field="B">Second</dl>
+                <table><tr><td><p data-pb-field="A">First<td><p data-pb-field="B">Second</table>
+                <ul><li><ul><li><p data-pb-field="A">First</ul><li>End</ul></main>"""))
+        self.assertNotIn("cms-leaf", self.check())
+
+    def test_rich_content_must_survive_layout_refresh(self):
+        section = '<div data-pb-index-content="intro"><p>Unique text</p></div>'
+        self.write("work/gates", self.category.replace("</main>", section + "</main>"))
+        self.assertIn("cms-content", self.check(expected=1))
+        file = self.site / "work/category-layout/index.html"
+        file.write_text(file.read_text().replace("</main>", section + "</main>"))
+        self.assertNotIn("cms-content", self.check())
+        self.write("work/gates", self.category.replace("</main>", section.replace(
+            "<p>", '<p data-pb-field="Intro">') + "</main>"))
+        self.assertIn("cms-content", self.check(expected=1))
+
+    def test_preserved_lists_require_a_matching_key(self):
+        self.write("work/gates", self.category.replace("<section ", '<section data-pb-index-list="projects" '))
+        self.assertIn("cms-index-list", self.check(expected=1))
