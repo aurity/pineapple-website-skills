@@ -347,3 +347,28 @@ class TemplateChecks(unittest.TestCase):
         layout.write_text(add_lists(layout.read_text(), "projects", "other"))
         self.write("work/gates", add_lists(self.category, "other", "projects"))
         self.assertIn("cms-index-list", self.check(expected=1))
+
+    def test_caption_and_gallery_name_survive_refresh(self):
+        path = "work/gates/garden-gate"
+        self.write(path, self.project.replace('data-pb-gallery="Photos"', 'data-pb-gallery=" Photos "'))
+        self.assertIn("cms-whitespace", self.check(expected=1))
+        gallery = re.search(r'<div data-pb-gallery=.*?</div>', self.project, re.S).group()
+        for captioned in (
+            gallery.replace("</figure>", "<figcaption>Side <b>view</b></figcaption></figure>"),
+            gallery.replace("<figure>", '<figure data-pb-photo-row="1"><span data-pb-caption>Side view</span>'),
+        ):
+            self.write(path, self.project.replace(gallery, captioned * 2))
+            self.assertNotIn("cms-value", self.check())
+            self.write(path, self.project.replace(gallery, gallery + captioned))
+            self.assertIn("cms-value", self.check(expected=1))
+
+    def test_hidden_templates_still_supply_dashboard_choices(self):
+        category = self.site / "work/category-layout/index.html"
+        hidden = category.read_text().replace("<section ", "<section hidden ")
+        hidden = hidden.replace("Gates|Railings", "Doors").replace(">Gates<", ">Doors<").replace('="Gates"', '="Doors"')
+        other = self.site / "work/hidden-layout"
+        other.mkdir()
+        (other / "index.html").write_text(hidden)
+        self.write("work/gates/garden-gate", self.project.replace(">Gates<", ">Doors<"))
+        self.assertNotIn("cms-unknown-tag", self.check())
+        self.assertEqual(len(self.report["collections"]), 2)

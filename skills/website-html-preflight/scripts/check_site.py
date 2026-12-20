@@ -284,7 +284,7 @@ class Page(HTMLParser):
         if any(t in ("template", "script", "style") for t, _, _ in self.stack):
             return
         for tag, props, text in self.stack:
-            if tag in ("a", "title", "button", "h1") or "data-pb-field" in props:
+            if tag in ("a", "title", "button", "h1", "figcaption") or "data-pb-field" in props or "data-pb-caption" in props:
                 text.append(data)
 
     def handle_endtag(self, tag):
@@ -310,6 +310,7 @@ class Page(HTMLParser):
         del self.stack[index:]
         if any(t == "template" for t, _, _ in self.stack):
             return
+        self.cms.finish_caption(tag, a, parts)
         text = clean("".join(parts))
         if tag == "title" and not any(t == "svg" for t, _, _ in self.stack):
             self.title = text

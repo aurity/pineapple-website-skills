@@ -75,6 +75,7 @@ class CollectionChecks:
         self.values = {}
         self.images = {}
         self.galleries = defaultdict(list)
+        self.caption_slots = {}
         self.index_content = set()
         self.index_lists = {}
         self.parts = set()
@@ -88,6 +89,22 @@ class CollectionChecks:
 
     def error(self, code, message):
         self.page.issue("cms-" + code, f"Line {self.line}. {message}", "error")
+
+    def caption_owner(self, *, row):
+        for depth in range(len(self.page.stack) - 1, -1, -1):
+            tag, props, _ = self.page.stack[depth]
+            if ("data-pb-photo-row" in props if row else tag == "figure"):
+                return self.caption_slots.get(depth)
+        return None
+
+    def finish_caption(self, tag, props, text):
+        # Captions may come before or after their photo.
+        if "data-pb-caption" in props or tag == "figcaption":
+            for row in (True, False):
+                if ("data-pb-caption" in props if row else tag == "figcaption"):
+                    owner = self.caption_owner(row=row)
+                    if owner is not None:
+                        owner.setdefault("row" if row else "figure", "".join(text))
 
     def binding(self, tag, a):
         stack = self.page.stack
@@ -119,6 +136,8 @@ class CollectionChecks:
             # Fixed lists keep each item's scope. Field-driven lists share the layout's binding.
             field = a.get("data-pb-category-field")
             self.index_lists[key] = (a.get("data-pb-collection"), field, a.get("data-pb-template-path") if field else None)
+        if tag == "figure" or "data-pb-photo-row" in a:
+            self.caption_slots[len(stack)] = {}
         if tag == "img" or "data-pb-photo-source" in a:
             # A designed gallery can repeat the same photos in thumbnails and slides.
             in_source = False
@@ -131,7 +150,9 @@ class CollectionChecks:
                         gallery["source"] = []
                     elif a.get("src"):
                         photos = gallery["source"] if in_source else gallery["images"]
-                        photos.append((a["src"], a.get("alt", ""), a.get("data-pb-crop", "")))
+                        row = self.caption_owner(row=True)
+                        figure = self.caption_owner(row=False) if stack[-1][0] == "figure" else None
+                        photos.append((a["src"], a.get("alt", ""), a.get("data-pb-crop", ""), row, figure))
                     break
                 in_source |= "data-pb-photo-source" in props
         if "data-pb-part" in a:
@@ -203,7 +224,7 @@ class CollectionChecks:
         keys = [key for key, _ in attrs if key in ATTRIBUTES or key in CONNECTIONS]
         if len(keys) != len(set(keys)):
             self.page.issue("cms-duplicate", f"Line {self.page.getpos()[0]}. Specify each CMS attribute once", "error")
-        if any(key in ("data-pb-template-path", "data-pb-category-field", "data-pb-input")
+        if any(key in ("data-pb-template-path", "data-pb-category-field", "data-pb-input", "data-pb-gallery", "data-pb-part")
                and value and value != value.strip() for key, value in attrs):
             self.page.issue("cms-whitespace", "Remove leading and trailing whitespace from connection keys", "error")
         if tag != "body" and any(k == "data-pb-template-path" for k, _ in attrs) and not any(
@@ -399,6 +420,12 @@ def import_paths(pages):
     return paths
 
 
+def gallery_values(gallery):
+    photos = gallery["source"] if gallery["source"] is not None else gallery["images"]
+    return [(src, alt, crop, (row or {}).get("row", (figure or {}).get("figure", "")))
+            for src, alt, crop, row, figure in photos]
+
+
 def check_templates(pages, complete=False):
     """Compare portable paths, never infer destination identity from an exported ID."""
     missing = "error" if complete else "review"
@@ -437,7 +464,7 @@ def check_templates(pages, complete=False):
             else:
                 page.issue("cms-example", "Confirm this legacy example should be a row or mark a separate layout")
         for copies in cms.galleries.values():
-            photos = [g["source"] if g["source"] is not None else g["images"] for g in copies]
+            photos = [gallery_values(g) for g in copies]
             if any(value != photos[0] for value in photos[1:]):
                 page.issue("cms-value", "Keep the same ordered photos on repeated galleries", "error")
         if cms.parts - cms.fields.keys():
@@ -521,10 +548,10 @@ def check_templates(pages, complete=False):
             for listing in layout.cms.filters:
                 target = listing.get("data-pb-template-path")
                 field = listing["data-pb-category-field"]
-                if (field, target, listing.get("data-pb-index-list", "").strip()) not in layout.cms.visible_filters:
-                    continue
                 options = layout.cms.choices.get(field, set())
                 vocabulary[target].update(options)
+                if (field, target, listing.get("data-pb-index-list", "").strip()) not in layout.cms.visible_filters:
+                    continue
                 if any((target, option) not in category_homes for option in options):
                     layout.issue("cms-missing-home", "Check the folder home for each category choice before relying on automatic placement")
         for page in pages:
