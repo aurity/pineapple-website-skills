@@ -40,7 +40,9 @@ CLOSES_PARAGRAPH = set(
 # A new sibling closes the previous entry only within the same list/table.
 DEFINITIONS = ({"dt", "dd"}, {"dl"})
 CELLS = ({"th", "td"}, {"tr", "table"})
+ROW_GROUP = ({"thead", "tbody", "tfoot", "tr"}, {"table"})
 IMPLIED_END = {
+    "thead": ROW_GROUP, "tbody": ROW_GROUP, "tfoot": ROW_GROUP,
     "li": ({"li"}, {"ul", "ol", "menu"}), "dt": DEFINITIONS, "dd": DEFINITIONS,
     "th": CELLS, "td": CELLS, "tr": ({"tr"}, {"table", "thead", "tbody", "tfoot"}),
 }
@@ -98,6 +100,8 @@ class Page(HTMLParser):
                     break
                 if parent in siblings:
                     self.handle_endtag(parent)
+                    if tag in ("thead", "tbody", "tfoot") and parent == "tr" and self.stack and self.stack[-1][0] in ("thead", "tbody", "tfoot"):
+                        self.handle_endtag(self.stack[-1][0])
                     break
         if tag in CLOSES_PARAGRAPH and self.stack and self.stack[-1][0] == "p":
             self.handle_endtag("p")

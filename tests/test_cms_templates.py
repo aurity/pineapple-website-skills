@@ -294,3 +294,25 @@ class TemplateChecks(unittest.TestCase):
     def test_preserved_lists_require_a_matching_key(self):
         self.write("work/gates", self.category.replace("<section ", '<section data-pb-index-list="projects" '))
         self.assertIn("cms-index-list", self.check(expected=1))
+
+    def test_rich_container_cannot_itself_be_a_list(self):
+        self.write("work/gates", self.category.replace("<section ", '<section data-pb-index-content="intro" '))
+        self.assertIn("cms-content", self.check(expected=1))
+
+    def test_optional_table_group_end_tags(self):
+        table = """<table><thead><tr><th data-pb-field="A">Name<tbody><tr><td data-pb-field="B">Value
+            <tfoot><tr><td data-pb-field="A">Name</table>"""
+        for route in ("work/project-layout", "work/gates/garden-gate"):
+            file = self.site / route / "index.html"
+            file.write_text(file.read_text().replace("</main>", table + "</main>"))
+        self.assertNotIn("cms-leaf", self.check())
+
+    def test_repeated_galleries_use_real_photo_sequence(self):
+        gallery = re.search(r'<div data-pb-gallery=.*?</div>', self.project, re.S).group()
+        path = "work/gates/garden-gate"
+        self.write(path, self.project.replace("</main>", gallery.replace('alt="Oak', 'alt="Another') + "</main>"))
+        self.assertIn("cms-value", self.check(expected=1))
+        designed = gallery.replace("<figure>", "<figure data-pb-photo-source>").replace(
+            "</figure>", '</figure><img src="/images/studio.png" alt="Thumbnail" width="50" height="50">')
+        self.write(path, self.project.replace("</main>", designed + "</main>"))
+        self.assertNotIn("cms-value", self.check())

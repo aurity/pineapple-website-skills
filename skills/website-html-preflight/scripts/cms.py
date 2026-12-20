@@ -74,6 +74,7 @@ class CollectionChecks:
         self.fields = {}
         self.values = {}
         self.images = {}
+        self.galleries = defaultdict(list)
         self.index_content = set()
         self.index_lists = {}
         self.parts = set()
@@ -98,6 +99,7 @@ class CollectionChecks:
             key = a["data-pb-index-content"]
             if (not key or key in self.index_content or tag not in ("div", "section", "article", "nav", "aside")
                     or not any(t == "main" for t, _, _ in stack)
+                    or {"data-pb-collection", "data-pb-field", "data-pb-gallery", "data-pb-part"}.intersection(a)
                     or any({"data-pb-collection", "data-pb-gallery"}.intersection(props) for _, props, _ in stack)):
                 self.page.issue("cms-content", "Use a unique content key on a separate main section", "error")
             self.index_content.add(key)
@@ -111,6 +113,21 @@ class CollectionChecks:
             if not key or key in self.index_lists or a.get("data-pb-collection") not in ("pages", "posts"):
                 self.page.issue("cms-index-list", "Use a unique index list key on a page or post list", "error")
             self.index_lists[key] = a.get("data-pb-collection")
+        if tag == "img" or "data-pb-photo-source" in a:
+            # A designed gallery can repeat the same photos in thumbnails and slides.
+            in_source = False
+            for _, props, _ in reversed(stack):
+                if "data-pb-gallery" in props:
+                    gallery = self.galleries[props["data-pb-gallery"]][-1]
+                    if "data-pb-photo-source" in a:
+                        if gallery["source"] is not None:
+                            self.page.issue("cms-gallery", "Use one photo source per gallery", "error")
+                        gallery["source"] = []
+                    elif a.get("src"):
+                        photos = gallery["source"] if in_source else gallery["images"]
+                        photos.append((a["src"], a.get("alt", ""), a.get("data-pb-crop", "")))
+                    break
+                in_source |= "data-pb-photo-source" in props
         if "data-pb-part" in a:
             self.parts.add(a["data-pb-part"])
         for key in ("data-pb-field", "data-pb-gallery"):
@@ -125,6 +142,9 @@ class CollectionChecks:
                 self.page.issue("cms-field", "Use a valid field name in the editable main region", "error")
             if key == "data-pb-gallery":
                 kind = "gallery"
+                self.galleries[name].append({"images": [], "source": None})
+                if tag in ("img", "input", "br") or any("data-pb-gallery" in props for _, props, _ in stack):
+                    self.page.issue("cms-gallery", "Use a separate container for each gallery", "error")
             elif tag == "img":
                 kind = "image"
                 image = (a.get("src", ""), a.get("alt", ""))
@@ -408,6 +428,10 @@ def check_templates(pages, complete=False):
                     page.issue("cms-id", "Verify the template ID belongs to this destination or export by path only")
             else:
                 page.issue("cms-example", "Confirm this legacy example should be a row or mark a separate layout")
+        for copies in cms.galleries.values():
+            photos = [g["source"] if g["source"] is not None else g["images"] for g in copies]
+            if any(value != photos[0] for value in photos[1:]):
+                page.issue("cms-value", "Keep the same ordered photos on repeated galleries", "error")
         if cms.parts - cms.fields.keys():
             page.issue("cms-part", "Match every optional part to a field or gallery", "error")
         for field, options in cms.choices.items():
