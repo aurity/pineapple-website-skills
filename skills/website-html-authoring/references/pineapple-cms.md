@@ -2,6 +2,10 @@
 
 Use this for an HTML import into a Pineapple build with collection support. Confirm the destination supports the feature before promising populated lists. For a standalone website, keep an approved static version separately. A plain browser displays neither the item nor the empty template. Keep navigation and essential content usable outside lists.
 
+## Choose the source first
+
+For editable project pages, services, case studies or category indexes, start with [CMS templates and connected pages](cms-templates.md). A list alone cannot create the records. The rules below describe ordinary lists. Template-bound page lists use the saved template path and support draft items in authenticated previews. Public lists use published records. Use one selection method per list.
+
 ## Plan the data
 
 Map each requested list to a route, source, display count and selection mode. Preserve existing selections when restyling. Pineapple reads eligible records for the current site. HTML controls layout and CSS. Never invent records, document IDs, prices, testimonials or links. Keep private data, credentials, queries, external database clients and loading scripts out of the export. Preparing HTML does not create CMS records, enable checkout or publish a site.
@@ -36,7 +40,7 @@ Adapt [the four working examples](collections.html) inside the page body. Match 
 
 ## Select records
 
-- **Automatic** is the default. Omit `data-pb-ids`. Set `data-pb-limit` to 1–12, default 3. A list can be shorter when few records qualify.
+- **Automatic** is the default for ordinary lists. Omit `data-pb-ids`. Set `data-pb-limit` to 1–12, default 3. A list can be shorter when few records qualify. See [category and folder lists](cms-templates.md#3-connect-the-category-homes) for pagination and filters.
 - **Hand-picked** uses `data-pb-ids` on the wrapper. Use only verified destination document IDs in display order, separated by commas. Each ID has 1–64 letters (ASCII), digits, underscores or hyphens. Select up to 12 unique IDs per list and 48 distinct IDs per source across the page, header and footer. Missing or ineligible picks are skipped before applying the display limit. Automatic records never fill gaps.
 - **Intentionally empty** uses `data-pb-ids=""`. If specific records are requested but their IDs are unknown, keep the selection empty on a new list and flag it for selection. Preserve an existing selection until the replacements are verified. Never substitute automatic recommendations for a curated list.
 

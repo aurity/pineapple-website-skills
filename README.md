@@ -6,7 +6,7 @@ Three reusable skills for AI assistants that build and check websites before HTM
 
 | Skill | What it helps you do |
 | --- | --- |
-| [Website HTML authoring](skills/website-html-authoring/SKILL.md) | Reuse navigation, footers, typography and components. Bind CMS lists and deliver responsive pages with complete SEO and media. |
+| [Website HTML authoring](skills/website-html-authoring/SKILL.md) | Reuse navigation, footers, typography and components. Create editable CMS templates, connect items and lists, and deliver responsive pages with complete SEO and media. |
 | [Website color system](skills/website-color-system/SKILL.md) | Start with about eight named color roles, reconcile similar shades and verify site-wide theme edits. |
 | [Website HTML preflight](skills/website-html-preflight/SKILL.md) | Audit every route, identify issues, fix shared sources and retest before importing. |
 
@@ -25,6 +25,19 @@ Download and unzip this repository. Copy the three **folders inside** `skills/` 
 ### Audit an existing export
 
 > Use website-html-preflight on my exported folder. Check every page against the homepage and its own template. Show broken links and missing images first. Use website-color-system to propose which shades to merge, with their current uses. Keep my files unchanged and tell me what you could actually test.
+
+## Make repeated pages editable
+
+> Turn our project pages into one editable collection. Keep existing URLs and photos. Use a shared category design and show matching projects automatically. Check the whole export and show the planned folders before import.
+
+Follow the [template and category example](skills/website-html-authoring/references/cms-templates.md). A detail template owns the design. Each real page holds the editable values. Category cards read those same items. Keep paid products in the existing catalogue. On a complete export like the example, check both layouts and the page lists.
+
+```sh
+python3 skills/website-html-preflight/scripts/check_site.py /path/to/export --json \
+  --expect-template /work/project-layout --expect-template /work/category-layout --expect-collection pages
+```
+
+Compare the `templates` counts with the planned records. Paths come from the export, so `work/project-layout/index.html` maps to `/work/project-layout` when it has no child pages. Folder homes with children keep a final `/index` in the saved path. Flat files keep their extensions. Confirm the saved paths and any template IDs on the destination. A partial export can reference existing layouts outside the folder. Omit `--expect-template` in that case and review the missing references manually.
 
 ## Prepare HTML with Pineapple CMS data
 
@@ -60,6 +73,7 @@ Expected result is `2 pages, 0 findings`. Replace `examples/foldroom` with the f
 | --- | --- |
 | `--origin https://your-site.example` | Resolve absolute URLs on this origin against the local export. Verify any deliberately excluded routes separately. |
 | `--json` | Return individual findings by file, level, code and detail. |
+| `--expect-template /work/project-layout` | Require this layout and check all referenced templates are in the complete export. Repeat for each layout. |
 | `--expect-collection posts` | Require a CMS source anywhere in the export. Repeat for each source. |
 | `--expect-event explore_workshops` | Require a named click event. Repeat for each planned event. |
 | `--strict` | Fail on review items as well as errors. |

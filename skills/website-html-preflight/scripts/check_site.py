@@ -10,7 +10,7 @@ from html.parser import HTMLParser
 from pathlib import Path, PurePosixPath
 from urllib.parse import parse_qs, unquote, urljoin, urlsplit
 
-from cms import FIELDS, CollectionChecks
+from cms import FIELDS, CollectionChecks, check_templates
 
 LOCAL = "https://export.invalid"
 VOID = {
@@ -28,6 +28,23 @@ VOID = {
     "source",
     "track",
     "wbr",
+}
+
+
+# HTMLParser leaves optional end tags open. Account for sibling text fields
+# without treating arbitrary nested markup as editable plain text.
+CLOSES_PARAGRAPH = set(
+    "address article aside blockquote details div dl fieldset figcaption figure footer form "
+    "h1 h2 h3 h4 h5 h6 header hgroup hr main menu nav ol p pre search section table ul".split()
+)
+# A new sibling closes the previous entry only within the same list/table.
+DEFINITIONS = ({"dt", "dd"}, {"dl"})
+CELLS = ({"th", "td"}, {"tr", "table"})
+ROW_GROUP = ({"thead", "tbody", "tfoot", "tr"}, {"table"})
+IMPLIED_END = {
+    "thead": ROW_GROUP, "tbody": ROW_GROUP, "tfoot": ROW_GROUP,
+    "li": ({"li"}, {"ul", "ol", "menu"}), "dt": DEFINITIONS, "dd": DEFINITIONS,
+    "th": CELLS, "td": CELLS, "tr": ({"tr"}, {"table", "thead", "tbody", "tfoot"}),
 }
 
 
@@ -76,6 +93,18 @@ class Page(HTMLParser):
         self.findings.append((self.file, level, code, detail))
 
     def handle_starttag(self, tag, attrs):
+        if tag in IMPLIED_END:
+            siblings, boundaries = IMPLIED_END[tag]
+            for parent, _, _ in reversed(self.stack):
+                if parent in boundaries or parent == "template":
+                    break
+                if parent in siblings:
+                    self.handle_endtag(parent)
+                    if tag in ("thead", "tbody", "tfoot") and parent == "tr" and self.stack and self.stack[-1][0] in ("thead", "tbody", "tfoot"):
+                        self.handle_endtag(self.stack[-1][0])
+                    break
+        if tag in CLOSES_PARAGRAPH and self.stack and self.stack[-1][0] == "p":
+            self.handle_endtag("p")
         self.cms.start(tag, attrs)
         if tag in VOID:
             self.cms.close(len(self.stack))
@@ -85,6 +114,7 @@ class Page(HTMLParser):
             if tag not in VOID:
                 self.stack.append((tag, a, []))
             return
+        self.cms.binding(tag, a, void=tag in VOID)
         self.tags[tag] += 1
         if "data-umami-event" in a:
             event = a["data-umami-event"]
@@ -231,7 +261,9 @@ class Page(HTMLParser):
         if tag == "button" and "type" not in a:
             self.issue("button-type", "Specify the button type")
         if tag not in VOID:
-            self.stack.append((tag, a, []))
+            text = []
+            self.cms.capture_caption(tag, a, text)
+            self.stack.append((tag, a, text))
 
     def media_refs(self, tag, a):
         if tag in ("img", "audio", "video", "source", "track", "image", "use"):
@@ -253,8 +285,8 @@ class Page(HTMLParser):
             self.css.append(data)
         if any(t in ("template", "script", "style") for t, _, _ in self.stack):
             return
-        for tag, _, text in self.stack:
-            if tag in ("a", "title", "button", "h1"):
+        for tag, props, text in self.stack:
+            if tag in ("a", "title", "button", "h1", "figcaption") or "data-pb-field" in props or "data-pb-caption" in props:
                 text.append(data)
 
     def handle_endtag(self, tag):
@@ -265,6 +297,12 @@ class Page(HTMLParser):
         if index is None:
             return
         _, a, parts = self.stack[index]
+        if not any(t == "template" for t, _, _ in self.stack):
+            for _, props, text in self.stack[index:]:
+                if "data-pb-field" in props:
+                    value = "".join(text).strip()
+                    if self.cms.values.setdefault(props["data-pb-field"], value) != value:
+                        self.issue("cms-value", "Keep repeated text fields consistent on this page", "error")
         if self.cms.depth is not None and any(
             t == "template" and ("data-pb-item" in attrs or "data-pb-empty" in attrs)
             for t, attrs, _ in self.stack[index + 1:]
@@ -405,7 +443,7 @@ def inventory(root):
     return files
 
 
-def check(root, origin="", browser=False, source_hosts=()):
+def check(root, origin="", browser=False, source_hosts=(), complete_cms=False):
     files = inventory(root)
     pages = {}
     for name in sorted(files):
@@ -420,6 +458,9 @@ def check(root, origin="", browser=False, source_hosts=()):
                 p.issue("parse", "Check UTF-8 encoding and HTML syntax", "error")
     if not pages:
         raise ValueError("No HTML documents found. Supply the extracted site folder.")
+    # Top-level 404 and sitemap pages are omitted from the ZIP import plan.
+    cms_pages = [p for p in pages.values() if not re.fullmatch(r"(?:site-?map|404)(?:/index)?\.html?", p.file, re.I)]
+    templates = check_templates(cms_pages, complete_cms)
     home = next((p for p in pages.values() if p.route == "/"), None)
     if not home:
         next(iter(pages.values())).issue("homepage", "Confirm which page owns the shared layout")
@@ -523,7 +564,8 @@ def check(root, origin="", browser=False, source_hosts=()):
     return {
         "pages": len(pages),
         "browser": browser,
-        "collections": [row for page in pages.values() for row in page.cms.rows],
+        "templates": templates,
+        "collections": [row for page in cms_pages for row in page.cms.rows],
         "events": [event for page in pages.values() for event in page.events],
         "findings": [
             dict(zip(("file", "level", "code", "detail"), entry)) for entry in sorted(findings)
@@ -540,6 +582,8 @@ def main():
     parser.add_argument("--expect-event", action="append", default=[], help="Require this exact click event (repeatable)")
     parser.add_argument("--expect-collection", action="append", choices=FIELDS, default=[],
                         help="Require this CMS source in the export (repeatable)")
+    parser.add_argument("--expect-template", action="append", default=[],
+                        help="Require a CMS layout at this saved path (repeatable)")
     parser.add_argument("--json", action="store_true")
     parser.add_argument(
         "--browser",
@@ -556,9 +600,13 @@ def main():
     if any(not re.fullmatch(r"[\w-]+(?:[.][\w-]+)*[.]?", host) for host in args.source_host):
         parser.error("Use a previous hostname without a scheme, port or path")
     try:
-        report = check(args.site.resolve(), origin, args.browser, args.source_host)
+        report = check(args.site.resolve(), origin, args.browser, args.source_host, complete_cms=bool(args.expect_template))
     except (OSError, ValueError, ImportError, RuntimeError) as exc:
         parser.error(str(exc))
+    for path in sorted(set(args.expect_template) - report["templates"].keys()):
+        report["findings"].append(
+            {"file": "*", "level": "error", "code": "missing-template", "detail": f"Expected CMS template absent: {path}"}
+        )
     sources = {row["source"] for row in report["collections"]}
     for source in sorted(set(args.expect_collection) - sources):
         report["findings"].append(
