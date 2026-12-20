@@ -10,7 +10,7 @@ from html.parser import HTMLParser
 from pathlib import Path, PurePosixPath
 from urllib.parse import parse_qs, unquote, urljoin, urlsplit
 
-from cms import FIELDS, CollectionChecks
+from cms import FIELDS, CollectionChecks, check_templates
 
 LOCAL = "https://export.invalid"
 VOID = {
@@ -85,6 +85,7 @@ class Page(HTMLParser):
             if tag not in VOID:
                 self.stack.append((tag, a, []))
             return
+        self.cms.binding(tag, a)
         self.tags[tag] += 1
         if "data-umami-event" in a:
             event = a["data-umami-event"]
@@ -253,8 +254,8 @@ class Page(HTMLParser):
             self.css.append(data)
         if any(t in ("template", "script", "style") for t, _, _ in self.stack):
             return
-        for tag, _, text in self.stack:
-            if tag in ("a", "title", "button", "h1"):
+        for tag, props, text in self.stack:
+            if tag in ("a", "title", "button", "h1") or "data-pb-field" in props:
                 text.append(data)
 
     def handle_endtag(self, tag):
@@ -265,6 +266,8 @@ class Page(HTMLParser):
         if index is None:
             return
         _, a, parts = self.stack[index]
+        if "data-pb-field" in a and not any(t == "template" for t, _, _ in self.stack):
+            self.cms.values.setdefault(a["data-pb-field"], "".join(parts).strip())
         if self.cms.depth is not None and any(
             t == "template" and ("data-pb-item" in attrs or "data-pb-empty" in attrs)
             for t, attrs, _ in self.stack[index + 1:]
@@ -405,7 +408,7 @@ def inventory(root):
     return files
 
 
-def check(root, origin="", browser=False, source_hosts=()):
+def check(root, origin="", browser=False, source_hosts=(), complete_cms=False):
     files = inventory(root)
     pages = {}
     for name in sorted(files):
@@ -420,6 +423,7 @@ def check(root, origin="", browser=False, source_hosts=()):
                 p.issue("parse", "Check UTF-8 encoding and HTML syntax", "error")
     if not pages:
         raise ValueError("No HTML documents found. Supply the extracted site folder.")
+    templates = check_templates(pages.values(), complete_cms)
     home = next((p for p in pages.values() if p.route == "/"), None)
     if not home:
         next(iter(pages.values())).issue("homepage", "Confirm which page owns the shared layout")
@@ -523,6 +527,7 @@ def check(root, origin="", browser=False, source_hosts=()):
     return {
         "pages": len(pages),
         "browser": browser,
+        "templates": templates,
         "collections": [row for page in pages.values() for row in page.cms.rows],
         "events": [event for page in pages.values() for event in page.events],
         "findings": [
@@ -540,6 +545,8 @@ def main():
     parser.add_argument("--expect-event", action="append", default=[], help="Require this exact click event (repeatable)")
     parser.add_argument("--expect-collection", action="append", choices=FIELDS, default=[],
                         help="Require this CMS source in the export (repeatable)")
+    parser.add_argument("--expect-template", action="append", default=[],
+                        help="Require a CMS layout at this saved path (repeatable)")
     parser.add_argument("--json", action="store_true")
     parser.add_argument(
         "--browser",
@@ -556,9 +563,13 @@ def main():
     if any(not re.fullmatch(r"[\w-]+(?:[.][\w-]+)*[.]?", host) for host in args.source_host):
         parser.error("Use a previous hostname without a scheme, port or path")
     try:
-        report = check(args.site.resolve(), origin, args.browser, args.source_host)
+        report = check(args.site.resolve(), origin, args.browser, args.source_host, complete_cms=bool(args.expect_template))
     except (OSError, ValueError, ImportError, RuntimeError) as exc:
         parser.error(str(exc))
+    for path in sorted(set(args.expect_template) - report["templates"].keys()):
+        report["findings"].append(
+            {"file": "*", "level": "error", "code": "missing-template", "detail": f"Expected CMS template absent: {path}"}
+        )
     sources = {row["source"] for row in report["collections"]}
     for source in sorted(set(args.expect_collection) - sources):
         report["findings"].append(

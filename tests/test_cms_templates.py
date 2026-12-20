@@ -1,0 +1,106 @@
+"""Exercise the actual guide fragments as a complete portable export."""
+
+import json
+import re
+import subprocess
+import sys
+import unittest
+from pathlib import Path
+from tempfile import TemporaryDirectory
+
+ROOT = Path(__file__).resolve().parents[1] / "skills"
+SCRIPT = ROOT / "website-html-preflight/scripts/check_site.py"
+GUIDE = ROOT / "website-html-authoring/references/cms-templates.md"
+
+
+class TemplateChecks(unittest.TestCase):
+    def setUp(self):
+        temp = TemporaryDirectory()
+        self.addCleanup(temp.cleanup)
+        self.site = Path(temp.name)
+        project, item, category, home = re.findall(r"```html\n(.*?)\n```", GUIDE.read_text(), re.S)
+        project = project.replace("gate.jpg", "studio.png")
+        self.write("", "<body><main><h1>Work</h1></main></body>")
+        self.write("work/project-layout", project)
+        self.write("work/category-layout", category)
+        self.project = project.replace(project.splitlines()[0], item)
+        self.category = category.replace(category.splitlines()[0], home)
+        self.write("work/gates/garden-gate", self.project)
+        self.write("work/gates", self.category)
+        (self.site / "images").mkdir()
+        sample = ROOT.parent / "examples/foldroom/images/studio.png"
+        (self.site / "images/studio.png").write_bytes(sample.read_bytes())
+
+    def write(self, path, body):
+        folder = self.site / path
+        folder.mkdir(parents=True, exist_ok=True)
+        page = (f'<!doctype html><html lang="en"><head><title>{path or "Work"}</title>'
+                f'<meta name="description" content="Overview of {path or "Work"}">'
+                f'<meta name="viewport" content="width=device-width, initial-scale=1"></head>{body}</html>')
+        (folder / "index.html").write_text(page)
+
+    def check(self, *flags, expected=0, complete=True):
+        layouts = ["--expect-template", "/work/project-layout", "--expect-template", "/work/category-layout"]
+        run = subprocess.run(
+            [sys.executable, SCRIPT, self.site, "--json", "--expect-collection", "pages",
+             *(layouts if complete else []), *flags],
+            capture_output=True, text=True, timeout=15,
+        )
+        self.assertEqual(run.returncode, expected, run.stderr + run.stdout[:1500])
+        self.report = json.loads(run.stdout)
+        return {row["code"] for row in self.report["findings"]}
+
+    def test_guide(self):
+        codes = self.check()
+        self.assertFalse([code for code in codes if code.startswith("cms-")])
+        self.assertEqual({path: row["items"] for path, row in self.report["templates"].items()},
+                         {"/work/project-layout": 1, "/work/category-layout": 1})
+        self.assertEqual(len(self.report["collections"]), 2)
+        for row in self.report["collections"]:
+            self.assertEqual(row["template"], "/work/project-layout")
+            self.assertIsNone(row["limit"])
+            self.assertEqual(row["pageSize"], 12)
+
+    def test_wrong_template_and_stale_id(self):
+        self.write("work/gates/garden-gate", self.project.replace(
+            'data-pb-model="Projects"', 'data-pb-model="Other" data-pb-template-id="private-id"'
+        ).replace('data-pb-field="Summary"', 'data-pb-field="Missing"'))
+        codes = self.check("--expect-template", "/missing", expected=1)
+        self.assertTrue({"missing-template", "cms-model", "cms-schema", "cms-id", "cms-part"} <= codes)
+        self.assertNotIn("private-id", json.dumps(self.report))
+
+    def test_broken_filter_and_wrong_card_target(self):
+        self.write("work/gates", self.category.replace("project-layout", "other").replace(">Gates<", ">Doors<"))
+        codes = self.check(expected=1)
+        self.assertTrue({"cms-choice", "cms-list-binding", "cms-filter", "cms-list-path"} <= codes)
+
+    def test_broken_item_path_and_invalid_layout(self):
+        self.write("work/gates/garden-gate", self.project.replace("project-layout", "other"))
+        self.write("work/gates", self.category.replace("<body ", "<body data-pb-cms-layout "))
+        self.assertTrue({"cms-layout", "cms-item-path"} <= self.check(expected=1))
+
+    def test_conflicting_scopes_and_invalid_fields(self):
+        self.write("work/gates", self.category.replace('data-pb-page-size="12"',
+                   'data-pb-page-size="3" data-pb-folder="/work"').replace("Handmade gates", "<b>Gates</b>"))
+        self.assertTrue({"cms-pagination", "cms-scope", "cms-leaf"} <= self.check(expected=1))
+
+    def test_partial_export_and_ambiguous_destination(self):
+        self.write("work/second", self.category)
+        (self.site / "work/project-layout/index.html").unlink()
+        codes = self.check(complete=False)
+        self.assertTrue({"cms-ambiguous", "cms-list-path", "cms-item-path"} <= codes)
+        self.assertIn("missing-template", self.check(expected=1))
+
+    def test_folder_pagination_and_fixed_limit(self):
+        self.write("", """<body><main><h1>Guide</h1>
+            <section data-pb-collection="pages" data-pb-folder="/guide" data-pb-page-size="6">
+              <template data-pb-item><a data-pb-href="url" data-pb-text="title"></a></template>
+            </section>
+            <section data-pb-collection="pages" data-pb-template-path="/work/project-layout" data-pb-limit="4">
+              <template data-pb-item><a data-pb-href="url" data-pb-text="title"></a></template>
+            </section></main></body>""")
+        self.check()
+        folder, fixed = self.report["collections"][:2]
+        self.assertEqual((folder["folder"], folder["pageSize"], folder["limit"]), ("/guide", 6, None))
+        self.assertEqual(fixed["limit"], 4)
+        self.assertNotIn("pageSize", fixed)

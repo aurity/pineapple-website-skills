@@ -1,6 +1,6 @@
 ---
 name: website-html-authoring
-description: Prepare, build or refine a consistent, responsive, multi-page website for standalone HTML export, including Pineapple Builder imports. Use when generating pages, shared navigation, typography, reusable components, Pineapple CMS collections (pages, blog posts, products and testimonials), media, tracking goals, embeds and per-page SEO. Works with plain HTML or a framework that produces static HTML.
+description: Prepare, build or refine a consistent, responsive, multi-page website for standalone HTML export, including Pineapple Builder imports. Use when generating pages, shared navigation, typography, reusable components, Pineapple CMS templates, editable items, category folders, pages, blog posts, products and testimonials, media, tracking goals, embeds and per-page SEO. Works with plain HTML or a framework that produces static HTML.
 ---
 
 # Author a site that survives HTML export
@@ -30,11 +30,15 @@ Use one site-level `header`, a labelled `nav`, one visible `main` with the page'
 
 Put unique heroes and page-specific calls to action inside `main`. A tool that shares the homepage header should still show the right hero on every route. For page-only updates preserve the destination's shared regions. Flag an intentional site-wide change and its impact separately.
 
+## Decide what becomes editable before generating pages
+
+For a Pineapple import, inventory repeated records such as projects, services, profiles and case studies. When the owner needs to manage them, follow [CMS templates and connected pages](references/cms-templates.md). Plan one shared detail template, its editable fields, a filled page per item and dynamic cards. Use a separate category template when category homes share a design and carry their own content. Reuse existing models and preserve paths. Keep prices, checkout and bookings in Products. Confirm destination support and flag unresolved mappings before importing.
+
 ## Prepare CMS lists
 
 When the brief calls for Pineapple pages, blog posts, products or testimonials managed in the dashboard, read [Pineapple CMS collections](references/pineapple-cms.md) before preparing HTML. Map each list to its route, source, count and Automatic or Hand-picked selection. Use the site's own HTML and CSS with item and empty templates. Preserve existing bindings and verified picks. Never make up records or IDs. Keep static sites and explicitly static content unchanged.
 
-Pass each planned source to website-html-preflight with `--expect-collection`. Report pending selections and the support and data checks that still need the destination. A private brief or template recommendation alone does not create an HTML export.
+Pass each planned source to website-html-preflight with `--expect-collection` and each exported CMS layout with `--expect-template`. Report pending selections and the support and data checks that still need the destination. A private brief or template recommendation alone does not create an HTML export.
 
 ## Make the content editable
 

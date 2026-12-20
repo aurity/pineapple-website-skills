@@ -1,4 +1,4 @@
-"""Offline checks for Pineapple HTML lists. Never resolve or report record IDs."""
+"""Offline checks for Pineapple HTML collections and layouts. Never resolve or report record IDs."""
 
 import re
 from collections import defaultdict
@@ -43,7 +43,11 @@ TEXT_TAGS = {
     "time",
     "u",
 }
-OPTIONS = {"data-pb-limit", "data-pb-ids"}
+FIELD_TAGS = set("h1 h2 h3 h4 h5 h6 p li dd dt span strong em b small figcaption blockquote td th time a".split())
+OPTIONS = {
+    "data-pb-limit", "data-pb-ids", "data-pb-folder", "data-pb-page-size",
+    "data-pb-category", "data-pb-category-field",
+}
 MARKERS = {"data-pb-item", "data-pb-empty"}
 BINDINGS = {"data-pb-text", "data-pb-src", "data-pb-href"}
 ATTRIBUTES = OPTIONS | MARKERS | BINDINGS | {"data-pb-collection"}
@@ -56,12 +60,53 @@ class CollectionChecks:
         self.picks = defaultdict(set)
         self.depth = None
         self.picture_sources = {}
+        self.body = {}
+        self.fields = {}
+        self.values = {}
+        self.parts = set()
+        self.filters = []
+        self.choices = {}
 
     def error(self, code, message):
         self.page.issue("cms-" + code, f"Line {self.line}. {message}", "error")
 
+    def binding(self, tag, a):
+        stack = self.page.stack
+        if tag == "body":
+            self.body = a
+        if stack and "data-pb-field" in stack[-1][1]:
+            self.page.issue("cms-leaf", "Connect a plain text leaf or a single image", "error")
+        if "data-pb-part" in a:
+            self.parts.add(a["data-pb-part"])
+        for key in ("data-pb-field", "data-pb-gallery"):
+            if key not in a:
+                continue
+            name = a[key]
+            if not valid_name(name) or not any(t == "main" for t, _, _ in stack) or any(
+                t in ("form", "svg", "script", "style")
+                or {"data-pb-collection", "data-pb-shared-region", "data-pb-frame-only"}.intersection(props)
+                for t, props, _ in stack + [(tag, a, [])]
+            ):
+                self.page.issue("cms-field", "Use a valid field name in the editable main region", "error")
+            if key == "data-pb-gallery":
+                kind = "gallery"
+            elif tag == "img":
+                kind = "image"
+            else:
+                if tag not in FIELD_TAGS:
+                    self.page.issue("cms-field", "Use a supported text leaf for a connected field", "error")
+                kind = "number" if a.get("data-pb-field-type") == "number" else "text"
+            if a.get("data-pb-input") == "choice":
+                self.choices[name] = [entry.strip() for entry in a.get("data-pb-options", "").split("|") if entry.strip()]
+            if self.fields.setdefault(name, kind) != kind:
+                self.page.issue("cms-type", "A repeated field must keep its type", "error")
+
     def start(self, tag, attrs):
         stack = self.page.stack
+        if tag != "body" and any(k == "data-pb-template-path" for k, _ in attrs) and not any(
+            k == "data-pb-collection" for k, _ in attrs
+        ):
+            self.page.issue("cms-path", "Put template paths on item bodies or pages lists", "error")
         if self.depth is None and not any(key in ATTRIBUTES for key, _ in attrs):
             return
         a = {key: value or "" for key, value in attrs}
@@ -100,6 +145,24 @@ class CollectionChecks:
             self.page.issue("cms-draft", f"Line {self.line}. Draft lists are omitted from public pages")
         if (MARKERS | BINDINGS).intersection(a):
             self.error("wrapper", "Keep templates and bindings inside the wrapper")
+        path = a.get("data-pb-template-path")
+        folder = a.get("data-pb-folder")
+        if sum(key in a for key in ("data-pb-template-path", "data-pb-folder", "data-pb-ids")) > 1:
+            self.error("scope", "Use just one template path, folder or hand-picked selection")
+        if path is not None and (self.source != "pages" or not path.startswith("/") or path.endswith("/")):
+            self.error("path", "Use a saved template pathname on a pages list")
+        if folder is not None and (self.source not in ("pages", "posts") or not folder.startswith("/")):
+            self.error("folder", "Use a folder path on a pages or posts list")
+        if ("data-pb-category" in a or "data-pb-category-field" in a) and not path:
+            self.error("category", "A category filter needs the item template path")
+        if "data-pb-category-field" in a:
+            if not any(t == "main" for t, _, _ in stack):
+                self.error("category", "Put the connected category list inside main")
+            self.filters.append(a)
+        size = a.get("data-pb-page-size")
+        if size is not None and (size not in ("6", "12", "24") or not (path or folder) or "data-pb-limit" in a):
+            self.error("pagination", "Use 6, 12 or 24 on a template or folder list without a fixed limit")
+        paginated = (path or (folder and size)) and "data-pb-limit" not in a
         limit = a.get("data-pb-limit", "3")
         if not re.fullmatch(r"(?:[1-9]|1[0-2])", limit):
             self.error("limit", "Use a whole display limit from 1 to 12")
@@ -123,7 +186,10 @@ class CollectionChecks:
                     "source": self.source,
                     "mode": "hand-picked" if "data-pb-ids" in a else "automatic",
                     "selected": len(picks),
-                    "limit": int(limit) if limit else None,
+                    "limit": int(limit) if limit and not paginated else None,
+                    **({"template": path} if path else {}),
+                    **({"folder": folder} if folder else {}),
+                    **({"pageSize": int(size) if size in ("6", "12", "24") else 12} if paginated else {}),
                 }
             )
 
@@ -187,3 +253,91 @@ class CollectionChecks:
         elif not self.bound:
             self.error("static", "Bind the item to a CMS record field")
         self.depth = None
+
+
+def valid_name(value):
+    return bool(value and len(value) <= 48 and value[0].isalnum()
+                and all(c.isalnum() or c in " _-" for c in value))
+
+
+def check_templates(pages, complete=False):
+    """Compare portable paths, never infer destination identity from an exported ID."""
+    missing = "error" if complete else "review"
+    layouts = {}
+    items = defaultdict(list)
+    category_homes = defaultdict(set)
+    for page in pages:
+        cms = page.cms
+        body = cms.body
+        layout = "data-pb-cms-layout" in body
+        path = body.get("data-pb-template-path")
+        connected = "data-pb-template-path" in body or "data-pb-template-id" in body
+        if layout or connected or cms.fields or "data-pb-model" in body:
+            if not valid_name((body.get("data-pb-model") or "").strip()) or page.tags["main"] != 1:
+                page.issue("cms-model", "Use a valid model on body and exactly one main", "error")
+            if layout and connected:
+                page.issue("cms-layout", "Remove item connections from the layout body", "error")
+            elif layout:
+                route = re.sub(r"\.html?$", "", page.route.rstrip("/"))
+                if not route or route in layouts:
+                    page.issue("cms-layout", "Give each layout a unique saved page path", "error")
+                if not cms.fields:
+                    page.issue("cms-fields", "Connect the fields that the owner should edit", "error")
+                layouts[route] = page
+            elif connected:
+                if not path:
+                    page.issue("cms-path", "Include the template path for cards and portable imports", "error")
+                else:
+                    items[path].append(page)
+                if body.get("data-pb-template-id"):
+                    page.issue("cms-id", "Verify the template ID belongs to this destination or export by path only")
+            else:
+                page.issue("cms-example", "Confirm this legacy example should be a row or mark a separate layout")
+        if cms.parts - cms.fields.keys():
+            page.issue("cms-part", "Match every optional part to a field or gallery", "error")
+        for attrs in cms.filters:
+            field = attrs["data-pb-category-field"]
+            if cms.fields.get(field) != "text" or attrs.get("data-pb-category") != cms.values.get(field):
+                page.issue("cms-filter", "Match the category field name and current filter to its text value", "error")
+
+    for page in pages:
+        for row in page.cms.rows:
+            if "template" in row and row["template"] not in layouts:
+                page.issue("cms-list-path", "Verify the list template exists at this exact path on the destination", missing)
+    for path, records in items.items():
+        layout = layouts.get(path)
+        for page in records:
+            if layout is None:
+                page.issue("cms-item-path", "Include the connected layout or verify this template path on the destination", missing)
+                continue
+            if page.cms.body.get("data-pb-model") != layout.cms.body.get("data-pb-model"):
+                page.issue("cms-model", "Use the same model name on the item and layout", "error")
+            for listing in layout.cms.filters:
+                field = listing["data-pb-category-field"]
+                if not any(a["data-pb-category-field"] == field
+                           and a.get("data-pb-template-path") == listing.get("data-pb-template-path")
+                           for a in page.cms.filters):
+                    page.issue("cms-list-binding", "Keep the template’s category field and item list path on the index", "error")
+                options = layout.cms.choices.get(field)
+                value = page.cms.values.get(field)
+                if not options:
+                    page.issue("cms-choice", "For automatic folders use a choice field with pipe-separated options")
+                elif value and value not in options:
+                    page.issue("cms-choice", "Use a category from the template’s choice options", "error")
+                elif value:
+                    target = listing.get("data-pb-template-path")
+                    category_homes[target, value.lower()].add(page)
+                    if target in layouts and not any(
+                        name.lower() in ("category", "categories") and kind == "text"
+                        for name, kind in layouts[target].cms.fields.items()
+                    ):
+                        page.issue("cms-tags", "Check the target template has a Category or Categories tags field")
+            if page.cms.fields.items() - layout.cms.fields.items():
+                page.issue("cms-schema", "Restore missing or changed item fields on the layout", "error")
+            if layout.cms.fields.keys() - page.cms.fields.keys():
+                page.issue("cms-incomplete", "Confirm omitted template fields are intentional on this item")
+    for candidates in category_homes.values():
+        if len(candidates) > 1:
+            for page in candidates:
+                page.issue("cms-ambiguous", "Check that only one matching category is a folder home on the destination")
+    return {path: {"file": page.file, "items": len(items[path])} for path, page in layouts.items()}
