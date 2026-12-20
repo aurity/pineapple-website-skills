@@ -51,11 +51,13 @@ class TemplateChecks(unittest.TestCase):
         return {row["code"] for row in self.report["findings"]}
 
     def test_guide(self):
+        self.write("work/railings", self.category.replace(">Gates<", ">Railings<").replace('="Gates"', '="Railings"'))
+        self.write("work/railings/balcony", self.project.replace(">Gates<", ">Railings<"))
         codes = self.check()
         self.assertFalse([code for code in codes if code.startswith("cms-")])
         self.assertEqual({path: row["items"] for path, row in self.report["templates"].items()},
-                         {"/work/project-layout": 1, "/work/category-layout": 1})
-        self.assertEqual(len(self.report["collections"]), 2)
+                         {"/work/project-layout": 2, "/work/category-layout": 2})
+        self.assertEqual(len(self.report["collections"]), 3)
         for row in self.report["collections"]:
             self.assertEqual(row["template"], "/work/project-layout")
             self.assertIsNone(row["limit"])
@@ -156,3 +158,25 @@ class TemplateChecks(unittest.TestCase):
         codes = self.check(expected=1)
         self.assertIn("missing-template", codes)
         self.assertNotIn("/404.html", self.report["templates"])
+
+    def test_missing_choice_only_warns_for_complete_export(self):
+        self.assertIn("cms-missing-home", self.check())
+        self.assertNotIn("cms-missing-home", self.check(complete=False))
+
+    def test_fixed_category_requires_a_card_category(self):
+        self.write("", """<body><main><h1>Gates</h1>
+            <section data-pb-collection="pages" data-pb-template-path="/simple" data-pb-category="Gates">
+              <template data-pb-item><a data-pb-href="url" data-pb-text="title"></a></template>
+            </section></main></body>""")
+        simple = '<body data-pb-cms-layout data-pb-model="Simple"><main><h1 data-pb-field="Title">Work</h1></main></body>'
+        self.write("simple", simple)
+        self.assertIn("cms-tags", self.check())
+        self.write("simple", simple.replace("</main>", '<p data-pb-field="Tags">Gates</p></main>'))
+        self.assertNotIn("cms-tags", self.check())
+
+    def test_skipped_routes_do_not_satisfy_expected_collection(self):
+        self.write("sitemap", """<body><main><h1>Posts</h1><section data-pb-collection="posts">
+            <template data-pb-item><a data-pb-href="url" data-pb-text="title"></a></template>
+            </section></main></body>""")
+        self.assertIn("missing-collection", self.check("--expect-collection", "posts", expected=1))
+        self.assertNotIn("posts", {row["source"] for row in self.report["collections"]})

@@ -423,7 +423,9 @@ def check(root, origin="", browser=False, source_hosts=(), complete_cms=False):
                 p.issue("parse", "Check UTF-8 encoding and HTML syntax", "error")
     if not pages:
         raise ValueError("No HTML documents found. Supply the extracted site folder.")
-    templates = check_templates(pages.values(), complete_cms)
+    # Top-level 404 and sitemap pages are omitted from the ZIP import plan.
+    cms_pages = [p for p in pages.values() if not re.fullmatch(r"(?:site-?map|404)(?:/index)?\.html?", p.file, re.I)]
+    templates = check_templates(cms_pages, complete_cms)
     home = next((p for p in pages.values() if p.route == "/"), None)
     if not home:
         next(iter(pages.values())).issue("homepage", "Confirm which page owns the shared layout")
@@ -528,7 +530,7 @@ def check(root, origin="", browser=False, source_hosts=(), complete_cms=False):
         "pages": len(pages),
         "browser": browser,
         "templates": templates,
-        "collections": [row for page in pages.values() for row in page.cms.rows],
+        "collections": [row for page in cms_pages for row in page.cms.rows],
         "events": [event for page in pages.values() for event in page.events],
         "findings": [
             dict(zip(("file", "level", "code", "detail"), entry)) for entry in sorted(findings)

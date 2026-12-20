@@ -78,6 +78,7 @@ class CollectionChecks:
         self.inputs = {}
         self.heading = None
         self.template_paths = set()
+        self.fixed_categories = set()
 
     def error(self, code, message):
         self.page.issue("cms-" + code, f"Line {self.line}. {message}", "error")
@@ -129,6 +130,14 @@ class CollectionChecks:
                 return (self.fields[name] == "text" and self.inputs[name] in ("", "text", "tags")
                         and name != self.primary_text())
         return False
+
+    def has_card_category(self):
+        # Fixed filters can also use the card reader's fallback tag names.
+        return any(
+            kind == "text" and (name.lower() in ("category", "categories", "tags", "kategoria", "kategorie")
+                                or self.inputs[name] == "tags")
+            for name, kind in self.fields.items()
+        )
 
     def start(self, tag, attrs):
         stack = self.page.stack
@@ -193,6 +202,8 @@ class CollectionChecks:
             if not any(t == "main" for t, _, _ in stack):
                 self.error("category", "Put the connected category list inside main")
             self.filters.append(a)
+        elif path and a.get("data-pb-category", "").strip():
+            self.fixed_categories.add(path)
         size = a.get("data-pb-page-size")
         if size is not None and (size not in ("6", "12", "24") or not (path or folder) or "data-pb-limit" in a):
             self.error("pagination", "Use 6, 12 or 24 on a template or folder list without a fixed limit")
@@ -314,8 +325,6 @@ def import_paths(pages):
 def check_templates(pages, complete=False):
     """Compare portable paths, never infer destination identity from an exported ID."""
     missing = "error" if complete else "review"
-    # The site importer omits these top-level routes from its saved page plan.
-    pages = [p for p in pages if not re.fullmatch(r"(?:site-?map|404)(?:/index)?\.html?", p.file, re.I)]
     paths = import_paths(pages)
     layouts = {}
     items = defaultdict(list)
@@ -357,8 +366,13 @@ def check_templates(pages, complete=False):
     for page in pages:
         if page.cms.template_paths - layouts.keys():
             page.issue("cms-list-path", "Verify the list template exists at this exact path on the destination", missing)
+        for path in page.cms.fixed_categories:
+            if path in layouts and not layouts[path].cms.has_card_category():
+                page.issue("cms-tags", "The fixed filter needs a category or tags field in its target template")
         for listing in page.cms.filters:
             target = layouts.get(listing.get("data-pb-template-path"))
+            if "data-pb-cms-layout" in page.cms.body and not page.cms.choices.get(listing["data-pb-category-field"]):
+                page.issue("cms-choice", "For automatic folders use a choice field with pipe-separated options")
             if target and not target.cms.has_category_tags():
                 page.issue("cms-tags", "Check the target template has a non-title Category or Categories tags field")
     for path, records in items.items():
@@ -378,8 +392,8 @@ def check_templates(pages, complete=False):
                 options = layout.cms.choices.get(field)
                 value = page.cms.values.get(field)
                 if not options:
-                    page.issue("cms-choice", "For automatic folders use a choice field with pipe-separated options")
-                elif value and value not in options:
+                    continue
+                if value and value.lower() not in {v.lower() for v in options}:
                     page.issue("cms-choice", "Use a category from the template’s choice options", "error")
                 elif value:
                     target = listing.get("data-pb-template-path")
@@ -391,6 +405,13 @@ def check_templates(pages, complete=False):
                 page.issue("cms-schema", "Restore missing or changed item fields on the layout", "error")
             if layout.cms.fields.keys() - page.cms.fields.keys():
                 page.issue("cms-incomplete", "Confirm omitted template fields are intentional on this item")
+    if complete:
+        for layout in layouts.values():
+            for listing in layout.cms.filters:
+                target = listing.get("data-pb-template-path")
+                options = layout.cms.choices.get(listing["data-pb-category-field"], [])
+                if any((target, option.lower()) not in category_homes for option in options):
+                    layout.issue("cms-missing-home", "Check the folder home for each category choice before relying on automatic placement")
     for candidates in category_homes.values():
         if len(candidates) > 1:
             for page in candidates:
