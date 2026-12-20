@@ -51,6 +51,15 @@ OPTIONS = {
 MARKERS = {"data-pb-item", "data-pb-empty"}
 BINDINGS = {"data-pb-text", "data-pb-src", "data-pb-href"}
 ATTRIBUTES = OPTIONS | MARKERS | BINDINGS | {"data-pb-collection"}
+CONNECTIONS = {
+    "data-pb-template-path", "data-pb-template-id", "data-pb-cms-layout", "data-pb-model",
+    "data-pb-field", "data-pb-field-type", "data-pb-input", "data-pb-options", "data-pb-gallery", "data-pb-part",
+}
+
+
+def valid_path(value):
+    return value.startswith("/") and len(value) <= 512 and not any(c < " " or c in "?#\\" for c in value)
+
 
 
 class CollectionChecks:
@@ -66,6 +75,9 @@ class CollectionChecks:
         self.parts = set()
         self.filters = []
         self.choices = {}
+        self.inputs = {}
+        self.heading = None
+        self.template_paths = set()
 
     def error(self, code, message):
         self.page.issue("cms-" + code, f"Line {self.line}. {message}", "error")
@@ -96,13 +108,36 @@ class CollectionChecks:
                 if tag not in FIELD_TAGS:
                     self.page.issue("cms-field", "Use a supported text leaf for a connected field", "error")
                 kind = "number" if a.get("data-pb-field-type") == "number" else "text"
-            if a.get("data-pb-input") == "choice":
+            if tag == "h1" and key == "data-pb-field" and not self.heading:
+                self.heading = name
+            if name not in self.inputs and a.get("data-pb-input") == "choice":
                 self.choices[name] = [entry.strip() for entry in a.get("data-pb-options", "").split("|") if entry.strip()]
+            self.inputs.setdefault(name, a.get("data-pb-input", ""))
             if self.fields.setdefault(name, kind) != kind:
                 self.page.issue("cms-type", "A repeated field must keep its type", "error")
 
+    def primary_text(self):
+        if self.fields.get(self.heading) == "text":
+            return self.heading
+        return next((name for name, kind in self.fields.items() if kind == "text"), None)
+
+    def has_category_tags(self):
+        # Dashboard infers tags for non-primary Category/Categories text fields.
+        for key in ("category", "categories"):
+            name = next((n for n in self.fields if n.lower() == key), None)
+            if name:
+                return (self.fields[name] == "text" and self.inputs[name] in ("", "text", "tags")
+                        and name != self.primary_text())
+        return False
+
     def start(self, tag, attrs):
         stack = self.page.stack
+        keys = [key for key, _ in attrs if key in ATTRIBUTES or key in CONNECTIONS]
+        if len(keys) != len(set(keys)):
+            self.page.issue("cms-duplicate", f"Line {self.page.getpos()[0]}. Specify each CMS attribute once", "error")
+        if any(key in ("data-pb-template-path", "data-pb-category-field", "data-pb-input")
+               and value and value != value.strip() for key, value in attrs):
+            self.page.issue("cms-whitespace", "Remove leading and trailing whitespace from connection keys", "error")
         if tag != "body" and any(k == "data-pb-template-path" for k, _ in attrs) and not any(
             k == "data-pb-collection" for k, _ in attrs
         ):
@@ -122,9 +157,6 @@ class CollectionChecks:
             self.child(tag, a)
         if "data-pb-frame-only" in a or any("data-pb-frame-only" in props for _, props, _ in stack):
             self.error("removed", "Remove editor preview copies from the export")
-        keys = [key for key, _ in attrs if key in ATTRIBUTES]
-        if len(keys) != len(set(keys)):
-            self.error("duplicate", "Specify each CMS attribute once")
 
     def wrapper(self, tag, a):
         stack = self.page.stack
@@ -149,9 +181,11 @@ class CollectionChecks:
         folder = a.get("data-pb-folder")
         if sum(key in a for key in ("data-pb-template-path", "data-pb-folder", "data-pb-ids")) > 1:
             self.error("scope", "Use just one template path, folder or hand-picked selection")
-        if path is not None and (self.source != "pages" or not path.startswith("/") or path.endswith("/")):
+        if path:
+            self.template_paths.add(path)
+        if path is not None and (self.source != "pages" or not valid_path(path) or path.endswith("/")):
             self.error("path", "Use a saved template pathname on a pages list")
-        if folder is not None and (self.source not in ("pages", "posts") or not folder.startswith("/")):
+        if folder is not None and (self.source not in ("pages", "posts") or not valid_path(folder)):
             self.error("folder", "Use a folder path on a pages or posts list")
         if ("data-pb-category" in a or "data-pb-category-field" in a) and not path:
             self.error("category", "A category filter needs the item template path")
@@ -260,9 +294,29 @@ def valid_name(value):
                 and all(c.isalnum() or c in " _-" for c in value))
 
 
+def import_paths(pages):
+    """Match Pineapple ZIP routes. Only directory indexes with children get /index."""
+    folders = set()
+    for page in pages:
+        directory, _, filename = page.file.rpartition("/")
+        if filename in ("index.html", "index.htm"):
+            directory = directory.rpartition("/")[0]
+        while directory:
+            folders.add("/" + directory)
+            directory = directory.rpartition("/")[0]
+    return {
+        page: (page.route + "index" if page.route == "/" or (page.route.endswith("/") and page.route[:-1] in folders)
+               else page.route.rstrip("/"))
+        for page in pages
+    }
+
+
 def check_templates(pages, complete=False):
     """Compare portable paths, never infer destination identity from an exported ID."""
     missing = "error" if complete else "review"
+    # The site importer omits these top-level routes from its saved page plan.
+    pages = [p for p in pages if not re.fullmatch(r"(?:site-?map|404)(?:/index)?\.html?", p.file, re.I)]
+    paths = import_paths(pages)
     layouts = {}
     items = defaultdict(list)
     category_homes = defaultdict(set)
@@ -278,14 +332,14 @@ def check_templates(pages, complete=False):
             if layout and connected:
                 page.issue("cms-layout", "Remove item connections from the layout body", "error")
             elif layout:
-                route = re.sub(r"\.html?$", "", page.route.rstrip("/"))
-                if not route or route in layouts:
+                route = paths[page]
+                if route == "/index" or route in layouts:
                     page.issue("cms-layout", "Give each layout a unique saved page path", "error")
                 if not cms.fields:
                     page.issue("cms-fields", "Connect the fields that the owner should edit", "error")
                 layouts[route] = page
             elif connected:
-                if not path:
+                if not path or not valid_path(path) or path.endswith("/"):
                     page.issue("cms-path", "Include the template path for cards and portable imports", "error")
                 else:
                     items[path].append(page)
@@ -301,9 +355,12 @@ def check_templates(pages, complete=False):
                 page.issue("cms-filter", "Match the category field name and current filter to its text value", "error")
 
     for page in pages:
-        for row in page.cms.rows:
-            if "template" in row and row["template"] not in layouts:
-                page.issue("cms-list-path", "Verify the list template exists at this exact path on the destination", missing)
+        if page.cms.template_paths - layouts.keys():
+            page.issue("cms-list-path", "Verify the list template exists at this exact path on the destination", missing)
+        for listing in page.cms.filters:
+            target = layouts.get(listing.get("data-pb-template-path"))
+            if target and not target.cms.has_category_tags():
+                page.issue("cms-tags", "Check the target template has a non-title Category or Categories tags field")
     for path, records in items.items():
         layout = layouts.get(path)
         for page in records:
@@ -326,12 +383,10 @@ def check_templates(pages, complete=False):
                     page.issue("cms-choice", "Use a category from the template’s choice options", "error")
                 elif value:
                     target = listing.get("data-pb-template-path")
-                    category_homes[target, value.lower()].add(page)
-                    if target in layouts and not any(
-                        name.lower() in ("category", "categories") and kind == "text"
-                        for name, kind in layouts[target].cms.fields.items()
-                    ):
-                        page.issue("cms-tags", "Check the target template has a Category or Categories tags field")
+                    if paths[page].endswith("/index") and paths[page] != "/index":
+                        category_homes[target, value.lower()].add(page)
+                    else:
+                        page.issue("cms-folder-home", "Map this category to a non-root folder home for automatic placement")
             if page.cms.fields.items() - layout.cms.fields.items():
                 page.issue("cms-schema", "Restore missing or changed item fields on the layout", "error")
             if layout.cms.fields.keys() - page.cms.fields.keys():

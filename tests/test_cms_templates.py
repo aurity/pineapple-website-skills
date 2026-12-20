@@ -86,6 +86,7 @@ class TemplateChecks(unittest.TestCase):
 
     def test_partial_export_and_ambiguous_destination(self):
         self.write("work/second", self.category)
+        self.write("work/second/child", "<body><main><h1>Another project</h1></main></body>")
         (self.site / "work/project-layout/index.html").unlink()
         codes = self.check(complete=False)
         self.assertTrue({"cms-ambiguous", "cms-list-path", "cms-item-path"} <= codes)
@@ -104,3 +105,54 @@ class TemplateChecks(unittest.TestCase):
         self.assertEqual((folder["folder"], folder["pageSize"], folder["limit"]), ("/guide", 6, None))
         self.assertEqual(fixed["limit"], 4)
         self.assertNotIn("pageSize", fixed)
+
+    def test_import_routes_keep_flat_extensions_and_nested_indexes(self):
+        # The ZIP importer preserves a flat filename, including its extension.
+        (self.site / "work/project-layout/index.html").rename(self.site / "work/project-layout.html")
+        codes = self.check(expected=1)
+        self.assertTrue({"missing-template", "cms-item-path", "cms-list-path"} <= codes)
+        self.assertIn("/work/project-layout.html", self.report["templates"])
+        self.write("work/category-layout/child", "<body><main><h1>Notes</h1></main></body>")
+        self.check(expected=1)
+        self.assertIn("/work/category-layout/index", self.report["templates"])
+
+    def test_missing_category_home_for_automatic_placement(self):
+        self.write("work/railings", self.category.replace("Gates", "Railings"))
+        self.assertIn("cms-folder-home", self.check())
+
+    def test_duplicate_keys_and_malformed_paths(self):
+        self.write("work/gates/garden-gate", self.project.replace(
+            'data-pb-template-path=', 'data-pb-template-path="/wrong" data-pb-template-path='))
+        self.write("", """<body><main><h1>Guides</h1>
+            <section data-pb-collection="pages" data-pb-folder="/guide?bad">
+              <template data-pb-item><a data-pb-href="url" data-pb-text="title"></a></template>
+            </section></main></body>""")
+        self.assertTrue({"cms-folder", "cms-duplicate"} <= self.check(expected=1))
+
+    def test_draft_list_path_is_checked_without_counting_it_as_public(self):
+        self.write("", """<body><main><h1>Catalogue</h1>
+            <section data-pb-draft data-pb-collection="pages" data-pb-template-path="/unknown">
+              <template data-pb-item><a data-pb-href="url" data-pb-text="title"></a></template>
+            </section></main></body>""")
+        self.assertTrue({"cms-draft", "cms-list-path"} <= self.check(expected=1))
+        self.assertEqual(len(self.report["collections"]), 2)
+
+    def test_duplicate_list_target(self):
+        self.write("work/gates", self.category.replace(
+            'data-pb-collection="pages"', 'data-pb-collection="pages" data-pb-template-path="/wrong"'))
+        self.assertIn("cms-duplicate", self.check(expected=1))
+
+    def test_category_input_matches_dashboard_inference(self):
+        layout = self.site / "work/project-layout/index.html"
+        source = layout.read_text()
+        for mode in ("", 'data-pb-input="text"', 'data-pb-input="tags"'):
+            layout.write_text(source.replace('data-pb-input="tags"', mode))
+            self.assertNotIn("cms-tags", self.check())
+        layout.write_text(source.replace('data-pb-input="tags"', 'data-pb-input="paragraph"'))
+        self.assertIn("cms-tags", self.check())
+
+    def test_skipped_site_route_cannot_supply_a_layout(self):
+        (self.site / "work/project-layout/index.html").rename(self.site / "404.html")
+        codes = self.check(expected=1)
+        self.assertIn("missing-template", codes)
+        self.assertNotIn("/404.html", self.report["templates"])

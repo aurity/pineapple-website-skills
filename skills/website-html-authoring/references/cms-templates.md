@@ -61,7 +61,7 @@ Generate one complete copy per record from the same design. **Replace** the temp
 <body data-pb-model="Projects" data-pb-template-path="/work/project-layout">
 ```
 
-Use the exact saved template pathname, including its leading slash. Never use a preview URL, file extension or an invented ID. For portable exports omit `data-pb-template-id`. An existing ID takes priority for editing and publishing, while lists still use the path. On the same site preserve a verified matching ID. Across sites remove stale IDs or remap them to verified destination templates in the import copy.
+Use the exact saved template pathname, including its leading slash. Never use a preview URL or an invented ID. The ZIP importer keeps the extension for a flat file like `work/layout.html`. For an extensionless layout at `/work/project-layout` export `work/project-layout/index.html` without nested pages. For portable exports omit `data-pb-template-id`. An existing ID takes priority for editing and publishing, while lists still use the path. On the same site preserve a verified matching ID. Across sites remove stale IDs or remap them to verified destination templates in the import copy.
 
 ### 3. Connect the category homes
 
@@ -93,7 +93,7 @@ For each category copy the full design into that folder's home. Replace its open
 <body data-pb-model="Categories" data-pb-template-path="/work/category-layout">
 ```
 
-- Filenames alone do not determine a Pineapple folder. Map each category to a real non-root folder with a saved `/index` home. Put imported projects at their intended paths explicitly. On builds with automatic category folders, a **new or duplicated dashboard item** uses its first selected category when exactly one linked folder home matches. Otherwise it starts beside its template. Changing tags on a saved item changes list membership and keeps its URL.
+- Filenames alone do not determine a Pineapple folder. Map each category to a real non-root folder with a saved `/index` home. The ZIP importer gives a directory index its `/index` suffix when the directory has child pages. For an empty category, explicitly create or map the folder and its home in the destination. Put imported projects at their intended paths explicitly. On builds with automatic category folders, a **new or duplicated dashboard item** uses its first selected category when exactly one linked folder home matches. Otherwise it starts beside its template. Changing tags on a saved item changes list membership and keeps its URL.
 - A project can appear under multiple tags with one URL. For a fixed category list keep just `data-pb-category="Gates"` and the project template path. For all projects omit both category attributes. An explicitly empty category matches nothing. For a simple archive use `data-pb-collection="pages" data-pb-folder="/guide" data-pb-page-size="12"` with the same card templates. This lists eligible direct children and excludes folder homes.
 - Template lists default to 12 per page. Choose 6, 12 or 24 with `data-pb-page-size`. A fixed `data-pb-limit` caps the total. Keep template, folder and hand-picked selectors separate. Do not export rendered copies of cards.
 

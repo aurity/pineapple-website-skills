@@ -37,7 +37,7 @@ python3 skills/website-html-preflight/scripts/check_site.py /path/to/export --js
   --expect-template /work/project-layout --expect-template /work/category-layout --expect-collection pages
 ```
 
-Compare the `templates` counts with the planned records. Paths come from the export, so `work/project-layout/index.html` maps to `/work/project-layout`. Confirm the saved paths and any template IDs on the destination. A partial export can reference existing layouts outside the folder. Omit `--expect-template` in that case and review the missing references manually.
+Compare the `templates` counts with the planned records. Paths come from the export, so `work/project-layout/index.html` maps to `/work/project-layout` when it has no child pages. Folder homes with children keep a final `/index` in the saved path. Flat files keep their extensions. Confirm the saved paths and any template IDs on the destination. A partial export can reference existing layouts outside the folder. Omit `--expect-template` in that case and review the missing references manually.
 
 ## Prepare HTML with Pineapple CMS data
 
