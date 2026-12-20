@@ -75,6 +75,7 @@ class CollectionChecks:
         self.values = {}
         self.images = {}
         self.galleries = defaultdict(list)
+        self.gallery_at_depth = {}
         self.caption_slots = {}
         self.index_content = set()
         self.index_lists = {}
@@ -143,9 +144,10 @@ class CollectionChecks:
         if tag == "img" or "data-pb-photo-source" in a:
             # A designed gallery can repeat the same photos in thumbnails and slides.
             in_source = False
-            for _, props, _ in reversed(stack):
+            for depth in range(len(stack) - 1, -1, -1):
+                props = stack[depth][1]
                 if "data-pb-gallery" in props:
-                    gallery = self.galleries[props["data-pb-gallery"]][-1]
+                    gallery = self.gallery_at_depth[depth]
                     if "data-pb-photo-source" in a:
                         if gallery["source"] is not None:
                             self.page.issue("cms-gallery", "Use one photo source per gallery", "error")
@@ -172,7 +174,9 @@ class CollectionChecks:
                 self.page.issue("cms-field", "Use a valid field name in the editable main region", "error")
             if key == "data-pb-gallery":
                 kind = "gallery"
-                self.galleries[name].append({"images": [], "source": None})
+                gallery = {"images": [], "source": None}
+                self.gallery_at_depth[len(stack)] = gallery
+                self.galleries[name].append(gallery)
                 if tag in ("img", "input", "br") or any("data-pb-gallery" in props for _, props, _ in stack):
                     self.page.issue("cms-gallery", "Use a separate container for each gallery", "error")
             elif tag == "img":

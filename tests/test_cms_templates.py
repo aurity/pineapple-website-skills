@@ -399,3 +399,10 @@ class TemplateChecks(unittest.TestCase):
         self.assertNotIn("cms-value", self.check())
         self.write(path, self.project.replace(gallery, figure + figure.replace("Front", "Rear")))
         self.assertIn("cms-value", self.check(expected=1))
+
+    def test_invalid_nested_gallery_still_returns_the_complete_report(self):
+        nested = """<div data-pb-gallery="Photos"><div data-pb-photo-source>
+            <div data-pb-gallery="Photos"></div><img src="/images/studio.png" alt="Gate" width="100" height="100">
+            </div></div><p data-pb-part="Missing">More</p>"""
+        self.write("work/gates/garden-gate", self.project.replace("</main>", nested + "</main>"))
+        self.assertTrue({"cms-gallery", "cms-part"} <= self.check(expected=1))
