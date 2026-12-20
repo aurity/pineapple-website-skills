@@ -255,3 +255,17 @@ class TemplateChecks(unittest.TestCase):
             self.assertIn("cms-choice", self.check(expected=1))
         self.write("work/gates/garden-gate", self.project.replace("</main>", field.replace(">Oak<", "><") + "</main>"))
         self.assertNotIn("cms-choice", self.check())
+
+    def test_hidden_category_list_or_parent_does_not_count(self):
+        for tag in ("<section", "<main"):
+            self.write("work/gates", self.category.replace(tag, tag + " hidden"))
+            self.assertTrue({"cms-hidden", "cms-list-binding"} <= self.check(expected=1))
+            self.assertEqual(len(self.report["collections"]), 1)
+
+    def test_repeated_modes_and_choices_are_checked_in_either_order(self):
+        plain = '<span data-pb-field="Wood">Beech</span>'
+        choice = '<span data-pb-field="Wood" data-pb-input="choice" data-pb-options="Oak|Ash">Beech</span>'
+        for other, finding in ((plain, "cms-input"), (choice.replace("Oak", "Beech"), "cms-options")):
+            for fields in (other + choice, choice + other):
+                self.write("work/simple", f'<body data-pb-model="Table" data-pb-cms-layout><main><h1>Wood</h1>{fields}</main></body>')
+                self.assertIn(finding, self.check(expected=1))

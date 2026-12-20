@@ -116,12 +116,16 @@ class CollectionChecks:
                 kind = "number" if a.get("data-pb-field-type") == "number" else "text"
             if tag == "h1" and key == "data-pb-field" and not self.heading:
                 self.heading = name
-            if name not in self.inputs and a.get("data-pb-input") == "choice":
+            mode = a.get("data-pb-input") or "text"
+            if self.inputs.setdefault(name, mode) != mode:
+                self.page.issue("cms-input", "Use one input mode for repeated fields", "error")
+            if mode == "choice":
                 options = [entry.strip().lower() for entry in a.get("data-pb-options", "").split("|")]
                 if "" in options or len(set(options)) != len(options):
                     self.page.issue("cms-options", "Use distinct non-empty choice labels")
-                self.choices[name] = set(options) - {""}
-            self.inputs.setdefault(name, a.get("data-pb-input", ""))
+                choices = set(options) - {""}
+                if self.choices.setdefault(name, choices) != choices:
+                    self.page.issue("cms-options", "Keep repeated choice options consistent", "error")
             if self.fields.setdefault(name, kind) != kind:
                 self.page.issue("cms-type", "A repeated field must keep its type", "error")
 
@@ -191,6 +195,9 @@ class CollectionChecks:
         draft = (tag == "section" and "data-pb-draft" in a) or any(
             t == "section" and "data-pb-draft" in props for t, props, _ in stack
         )
+        hidden = "hidden" in a or any("hidden" in props for _, props, _ in stack)
+        if hidden:
+            self.page.issue("cms-hidden", f"Line {self.line}. This list or its container is hidden")
         if draft:
             self.page.issue("cms-draft", f"Line {self.line}. Draft lists are omitted from public pages")
         if (MARKERS | BINDINGS).intersection(a):
@@ -211,7 +218,7 @@ class CollectionChecks:
             if not any(t == "main" for t, _, _ in stack):
                 self.error("category", "Put the connected category list inside main")
             self.filters.append(a)
-            if not draft:
+            if not draft and not hidden:
                 self.visible_filters.add((a["data-pb-category-field"], path))
         elif path and a.get("data-pb-category", "").strip():
             self.fixed_categories.add((path, a["data-pb-category"].strip().lower()))
@@ -234,7 +241,7 @@ class CollectionChecks:
         self.picks[self.source].update(picks)
         if len(self.picks[self.source]) > 48:
             self.error("budget", "Use at most 48 distinct IDs per source including shared regions")
-        if self.source in FIELDS and not draft:
+        if self.source in FIELDS and not draft and not hidden:
             self.rows.append(
                 {
                     "file": self.page.file,
@@ -423,13 +430,13 @@ def check_templates(pages, complete=False):
                 if field in page.cms.choices and page.cms.choices[field] != options:
                     page.issue("cms-options", "Keep the item's choices in sync with the shared template")
             for field in layout.cms.fields.keys() & page.cms.fields.keys():
-                if (page.cms.inputs[field] or "text") != (layout.cms.inputs[field] or "text"):
+                if page.cms.inputs[field] != layout.cms.inputs[field]:
                     page.issue("cms-input", "Check that item input modes match the shared template")
             for listing in layout.cms.filters:
                 field = listing["data-pb-category-field"]
                 target = listing.get("data-pb-template-path")
                 if (field, target) not in layout.cms.visible_filters:
-                    layout.issue("cms-draft-filter", "Check that the template's category list should remain in draft")
+                    layout.issue("cms-draft-filter", "Check that the template's category list should remain hidden or in draft")
                     continue
                 visible = (field, target) in page.cms.visible_filters
                 if not visible:
