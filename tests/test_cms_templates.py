@@ -232,3 +232,16 @@ class TemplateChecks(unittest.TestCase):
             file.write_text(file.read_text().replace("</dt>", "").replace("</dd>", "").replace(
                 "</main>", '<ul><li data-pb-field="A">First<li data-pb-field="B">Second</ul></main>'))
         self.assertNotIn("cms-leaf", self.check())
+
+    def test_fixed_category_uses_controlled_options(self):
+        for value in ("Gtaes", "GATES", ""):
+            self.write("", f"""<body><main><h1>Collection</h1>
+                <section data-pb-collection="pages" data-pb-template-path="/work/project-layout" data-pb-category="{value}">
+                  <template data-pb-item><a data-pb-href="url" data-pb-text="title"></a></template>
+                </section></main></body>""")
+            self.assertEqual("cms-unknown-tag" in self.check(), value == "Gtaes")
+
+    def test_template_choice_must_match_its_options(self):
+        file = self.site / "work/category-layout/index.html"
+        file.write_text(file.read_text().replace(">Gates<", ">Doors<").replace('="Gates"', '="Doors"'))
+        self.assertIn("cms-choice", self.check(expected=1))

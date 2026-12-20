@@ -117,7 +117,10 @@ class CollectionChecks:
             if tag == "h1" and key == "data-pb-field" and not self.heading:
                 self.heading = name
             if name not in self.inputs and a.get("data-pb-input") == "choice":
-                self.choices[name] = [entry.strip() for entry in a.get("data-pb-options", "").split("|") if entry.strip()]
+                options = [entry.strip().lower() for entry in a.get("data-pb-options", "").split("|")]
+                if "" in options or len(set(options)) != len(options):
+                    self.page.issue("cms-options", "Use distinct non-empty choice labels")
+                self.choices[name] = set(options) - {""}
             self.inputs.setdefault(name, a.get("data-pb-input", ""))
             if self.fields.setdefault(name, kind) != kind:
                 self.page.issue("cms-type", "A repeated field must keep its type", "error")
@@ -211,7 +214,7 @@ class CollectionChecks:
             if not draft:
                 self.visible_filters.add((a["data-pb-category-field"], path))
         elif path and a.get("data-pb-category", "").strip():
-            self.fixed_categories.add(path)
+            self.fixed_categories.add((path, a["data-pb-category"].strip().lower()))
         size = a.get("data-pb-page-size")
         if size is not None and (size not in ("6", "12", "24") or not (path or folder) or "data-pb-limit" in a):
             self.error("pagination", "Use 6, 12 or 24 on a template or folder list without a fixed limit")
@@ -380,6 +383,10 @@ def check_templates(pages, complete=False):
                 page.issue("cms-example", "Confirm this legacy example should be a row or mark a separate layout")
         if cms.parts - cms.fields.keys():
             page.issue("cms-part", "Match every optional part to a field or gallery", "error")
+        for field, options in cms.choices.items():
+            value = cms.values.get(field, "").lower()
+            if value and value not in options:
+                page.issue("cms-choice", "Use one of the choices declared on this page", "error")
         for attrs in cms.filters:
             field = attrs["data-pb-category-field"]
             if cms.fields.get(field) != "text" or attrs.get("data-pb-category") != cms.values.get(field):
@@ -388,13 +395,17 @@ def check_templates(pages, complete=False):
     for page in pages:
         if page.cms.template_paths - layouts.keys():
             page.issue("cms-list-path", "Verify the list template exists at this exact path on the destination", missing)
-        for path in page.cms.fixed_categories:
+        for path, _ in page.cms.fixed_categories:
             if path in layouts and not layouts[path].cms.has_card_category():
                 page.issue("cms-tags", "The fixed filter needs a category or tags field in its target template")
         for listing in page.cms.filters:
             target = layouts.get(listing.get("data-pb-template-path"))
-            if "data-pb-cms-layout" in page.cms.body and not page.cms.choices.get(listing["data-pb-category-field"]):
-                page.issue("cms-choice", "For automatic folders use a choice field with pipe-separated options")
+            if "data-pb-cms-layout" in page.cms.body:
+                options = page.cms.choices.get(listing["data-pb-category-field"])
+                if not options:
+                    page.issue("cms-choice", "For automatic folders use a choice field with pipe-separated options")
+                elif any("," in option for option in options):
+                    page.issue("cms-choice", "Avoid commas in category labels because commas separate tags", "error")
             if target and not target.cms.category_field():
                 page.issue("cms-tags", "Check the target template has a non-title Category or Categories tags field")
     for path, records in items.items():
@@ -418,7 +429,7 @@ def check_templates(pages, complete=False):
                 value = page.cms.values.get(field)
                 if not options:
                     continue
-                if not value or value.lower() not in {v.lower() for v in options}:
+                if not value or value.lower() not in options:
                     page.issue("cms-choice", "Use a category from the template’s choice options", "error")
                 elif visible:
                     if paths[page].endswith("/index") and paths[page] != "/index":
@@ -438,10 +449,14 @@ def check_templates(pages, complete=False):
                 field = listing["data-pb-category-field"]
                 if (field, target) not in layout.cms.visible_filters:
                     continue
-                options = layout.cms.choices.get(field, [])
-                vocabulary[target].update(option.lower() for option in options)
-                if any((target, option.lower()) not in category_homes for option in options):
+                options = layout.cms.choices.get(field, set())
+                vocabulary[target].update(options)
+                if any((target, option) not in category_homes for option in options):
                     layout.issue("cms-missing-home", "Check the folder home for each category choice before relying on automatic placement")
+        for page in pages:
+            for target, value in page.cms.fixed_categories:
+                if vocabulary.get(target) and value not in vocabulary[target]:
+                    page.issue("cms-unknown-tag", "Check the fixed category filter against the linked choices")
         for target, allowed in vocabulary.items():
             if not allowed or target not in layouts:
                 continue
