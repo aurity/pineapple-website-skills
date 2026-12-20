@@ -261,7 +261,9 @@ class Page(HTMLParser):
         if tag == "button" and "type" not in a:
             self.issue("button-type", "Specify the button type")
         if tag not in VOID:
-            self.stack.append((tag, a, []))
+            text = []
+            self.cms.capture_caption(tag, a, text)
+            self.stack.append((tag, a, text))
 
     def media_refs(self, tag, a):
         if tag in ("img", "audio", "video", "source", "track", "image", "use"):
@@ -310,7 +312,6 @@ class Page(HTMLParser):
         del self.stack[index:]
         if any(t == "template" for t, _, _ in self.stack):
             return
-        self.cms.finish_caption(tag, a, parts)
         text = clean("".join(parts))
         if tag == "title" and not any(t == "svg" for t, _, _ in self.stack):
             self.title = text

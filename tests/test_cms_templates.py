@@ -406,3 +406,14 @@ class TemplateChecks(unittest.TestCase):
             </div></div><p data-pb-part="Missing">More</p>"""
         self.write("work/gates/garden-gate", self.project.replace("</main>", nested + "</main>"))
         self.assertTrue({"cms-gallery", "cms-part"} <= self.check(expected=1))
+
+    def test_gallery_captions_ignore_indentation_and_optional_end_tags(self):
+        gallery = re.search(r'<div data-pb-gallery=.*?</div>', self.project, re.S).group()
+        path = "work/gates/garden-gate"
+        figure = gallery.replace("</figure>", "<figcaption>Front</figcaption></figure>")
+        self.write(path, self.project.replace(gallery, figure + figure.replace("Front", "\n  Front\n")))
+        self.assertNotIn("cms-value", self.check())
+        row = gallery.replace("<figure>", '<div data-pb-photo-row="1">').replace(
+            "</figure>", "<p data-pb-caption>Front</div>")
+        self.write(path, self.project.replace(gallery, row + row.replace("Front", "Rear")))
+        self.assertIn("cms-value", self.check(expected=1))

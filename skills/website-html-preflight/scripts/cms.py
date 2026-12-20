@@ -100,14 +100,14 @@ class CollectionChecks:
                 break
         return None
 
-    def finish_caption(self, tag, props, text):
-        # Captions may come before or after their photo.
+    def capture_caption(self, tag, props, text):
+        # Keep the parser's text buffer even if the closing tag is implicit.
         if "data-pb-caption" in props or tag == "figcaption":
             for row in (True, False):
                 if ("data-pb-caption" in props if row else tag == "figcaption"):
                     owner = self.caption_owner(row=row)
                     if owner is not None:
-                        owner.setdefault("row" if row else "figure", "".join(text))
+                        owner.setdefault("row" if row else "figure", text)
 
     def binding(self, tag, a):
         stack = self.page.stack
@@ -435,10 +435,10 @@ def gallery_values(page, gallery):
     for src, alt, crop, row, figure, direct in photos:
         caption = (row or {}).get("row")
         if caption is None:
-            caption = (figure or {}).get("figure", "")
-            if caption and not direct:
+            caption = (figure or {}).get("figure", [])
+            if "".join(caption).strip() and not direct:
                 page.issue("cms-caption", "Place the photo directly in its figure or use a photo row caption for refresh")
-        values.append((src, alt, crop, caption))
+        values.append((src, alt, crop, "".join(caption).strip()))
     return values
 
 
