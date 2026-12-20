@@ -114,7 +114,7 @@ class Page(HTMLParser):
             if tag not in VOID:
                 self.stack.append((tag, a, []))
             return
-        self.cms.binding(tag, a)
+        self.cms.binding(tag, a, void=tag in VOID)
         self.tags[tag] += 1
         if "data-umami-event" in a:
             event = a["data-umami-event"]

@@ -417,3 +417,14 @@ class TemplateChecks(unittest.TestCase):
             "</figure>", "<p data-pb-caption>Front</div>")
         self.write(path, self.project.replace(gallery, row + row.replace("Front", "Rear")))
         self.assertIn("cms-value", self.check(expected=1))
+
+    def test_item_only_category_filter_is_lost_on_refresh(self):
+        file = self.site / "work/category-layout/index.html"
+        file.write_text(file.read_text().replace('data-pb-category-field="Project category"', ""))
+        self.assertIn("cms-list-binding", self.check(expected=1))
+
+    def test_invalid_gallery_containers_cannot_supply_fields(self):
+        self.write("work/invalid", """<body data-pb-model="Invalid" data-pb-cms-layout><main>
+            <h1>Invalid</h1><p data-pb-field="Label" data-pb-gallery="Photos">Example</p>
+            <hr data-pb-gallery="Gallery"><wbr data-pb-gallery="Thumbnails"></main></body>""")
+        self.assertTrue({"cms-gallery", "cms-fields"} <= self.check(expected=1))

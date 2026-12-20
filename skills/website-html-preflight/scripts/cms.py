@@ -109,7 +109,7 @@ class CollectionChecks:
                     if owner is not None:
                         owner.setdefault("row" if row else "figure", text)
 
-    def binding(self, tag, a):
+    def binding(self, tag, a, *, void):
         stack = self.page.stack
         if tag == "body":
             self.body = a
@@ -162,6 +162,12 @@ class CollectionChecks:
                 in_source |= "data-pb-photo-source" in props
         if "data-pb-part" in a:
             self.parts.add(a["data-pb-part"])
+        if "data-pb-gallery" in a and (void or "data-pb-field" in a):
+            self.page.issue("cms-gallery", "Give each gallery its own non-void container without a field binding", "error")
+            # Do not let an invalid container own later photos or register as a field.
+            a.pop("data-pb-gallery")
+            a.pop("data-pb-field", None)
+            return
         for key in ("data-pb-field", "data-pb-gallery"):
             if key not in a:
                 continue
@@ -177,7 +183,7 @@ class CollectionChecks:
                 gallery = {"images": [], "source": None}
                 self.gallery_at_depth[len(stack)] = gallery
                 self.galleries[name].append(gallery)
-                if tag in ("img", "input", "br") or any("data-pb-gallery" in props for _, props, _ in stack):
+                if any("data-pb-gallery" in props for _, props, _ in stack):
                     self.page.issue("cms-gallery", "Use a separate container for each gallery", "error")
             elif tag == "img":
                 kind = "image"
@@ -527,6 +533,8 @@ def check_templates(pages, complete=False):
             for field in layout.cms.fields.keys() & page.cms.fields.keys():
                 if page.cms.inputs[field] != layout.cms.inputs[field]:
                     page.issue("cms-input", "Check that item input modes match the shared template")
+            if page.cms.visible_filters != layout.cms.visible_filters:
+                page.issue("cms-list-binding", "Match the visible category fields and item lists on the template and index", "error")
             for listing in layout.cms.filters:
                 field = listing["data-pb-category-field"]
                 target = listing.get("data-pb-template-path")
@@ -534,8 +542,6 @@ def check_templates(pages, complete=False):
                     layout.issue("cms-draft-filter", "Check that the template's category list should remain hidden or in draft")
                     continue
                 visible = (field, target, listing.get("data-pb-index-list", "").strip()) in page.cms.visible_filters
-                if not visible:
-                    page.issue("cms-list-binding", "Keep the template’s category field and visible item list on the index", "error")
                 options = layout.cms.choices.get(field)
                 value = page.cms.values.get(field)
                 if not options:
