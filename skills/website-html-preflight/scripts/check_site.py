@@ -31,6 +31,19 @@ VOID = {
 }
 
 
+# HTMLParser leaves optional end tags open. Account for sibling text fields
+# without treating arbitrary nested markup as editable plain text.
+CLOSES_PARAGRAPH = set(
+    "address article aside blockquote details div dl fieldset figcaption figure footer form "
+    "h1 h2 h3 h4 h5 h6 header hgroup hr main menu nav ol p pre search section table ul".split()
+)
+IMPLIED_END = {
+    "li": {"li"}, "dt": {"dt", "dd"}, "dd": {"dt", "dd"},
+    "th": {"td", "th", "tr"}, "td": {"td", "th", "tr"},
+    "tr": {"tr"}, "p": CLOSES_PARAGRAPH,
+}
+
+
 def clean(value):
     return " ".join(value.split())
 
@@ -76,6 +89,8 @@ class Page(HTMLParser):
         self.findings.append((self.file, level, code, detail))
 
     def handle_starttag(self, tag, attrs):
+        while self.stack and tag in IMPLIED_END.get(self.stack[-1][0], ()):
+            self.handle_endtag(self.stack[-1][0])
         self.cms.start(tag, attrs)
         if tag in VOID:
             self.cms.close(len(self.stack))
@@ -266,10 +281,12 @@ class Page(HTMLParser):
         if index is None:
             return
         _, a, parts = self.stack[index]
-        if "data-pb-field" in a and not any(t == "template" for t, _, _ in self.stack):
-            value = "".join(parts).strip()
-            if self.cms.values.setdefault(a["data-pb-field"], value) != value:
-                self.issue("cms-value", "Keep repeated text fields consistent on this page", "error")
+        if not any(t == "template" for t, _, _ in self.stack):
+            for _, props, text in self.stack[index:]:
+                if "data-pb-field" in props:
+                    value = "".join(text).strip()
+                    if self.cms.values.setdefault(props["data-pb-field"], value) != value:
+                        self.issue("cms-value", "Keep repeated text fields consistent on this page", "error")
         if self.cms.depth is not None and any(
             t == "template" and ("data-pb-item" in attrs or "data-pb-empty" in attrs)
             for t, attrs, _ in self.stack[index + 1:]

@@ -75,6 +75,7 @@ class CollectionChecks:
         self.images = {}
         self.parts = set()
         self.filters = []
+        self.visible_filters = set()
         self.choices = {}
         self.inputs = {}
         self.heading = None
@@ -207,6 +208,8 @@ class CollectionChecks:
             if not any(t == "main" for t, _, _ in stack):
                 self.error("category", "Put the connected category list inside main")
             self.filters.append(a)
+            if not draft:
+                self.visible_filters.add((a["data-pb-category-field"], path))
         elif path and a.get("data-pb-category", "").strip():
             self.fixed_categories.add(path)
         size = a.get("data-pb-page-size")
@@ -404,18 +407,20 @@ def check_templates(pages, complete=False):
                 page.issue("cms-model", "Use the same model name on the item and layout", "error")
             for listing in layout.cms.filters:
                 field = listing["data-pb-category-field"]
-                if not any(a["data-pb-category-field"] == field
-                           and a.get("data-pb-template-path") == listing.get("data-pb-template-path")
-                           for a in page.cms.filters):
-                    page.issue("cms-list-binding", "Keep the template’s category field and item list path on the index", "error")
+                target = listing.get("data-pb-template-path")
+                if (field, target) not in layout.cms.visible_filters:
+                    layout.issue("cms-draft-filter", "Check that the template's category list should remain in draft")
+                    continue
+                visible = (field, target) in page.cms.visible_filters
+                if not visible:
+                    page.issue("cms-list-binding", "Keep the template’s category field and visible item list on the index", "error")
                 options = layout.cms.choices.get(field)
                 value = page.cms.values.get(field)
                 if not options:
                     continue
                 if not value or value.lower() not in {v.lower() for v in options}:
                     page.issue("cms-choice", "Use a category from the template’s choice options", "error")
-                else:
-                    target = listing.get("data-pb-template-path")
+                elif visible:
                     if paths[page].endswith("/index") and paths[page] != "/index":
                         category_homes[target, value.lower()].add(page)
                     else:
@@ -430,7 +435,10 @@ def check_templates(pages, complete=False):
         for layout in layouts.values():
             for listing in layout.cms.filters:
                 target = listing.get("data-pb-template-path")
-                options = layout.cms.choices.get(listing["data-pb-category-field"], [])
+                field = listing["data-pb-category-field"]
+                if (field, target) not in layout.cms.visible_filters:
+                    continue
+                options = layout.cms.choices.get(field, [])
                 vocabulary[target].update(option.lower() for option in options)
                 if any((target, option.lower()) not in category_homes for option in options):
                     layout.issue("cms-missing-home", "Check the folder home for each category choice before relying on automatic placement")

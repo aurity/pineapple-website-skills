@@ -216,3 +216,19 @@ class TemplateChecks(unittest.TestCase):
     def test_empty_choice_cannot_route_new_items(self):
         self.write("work/gates", self.category.replace(">Gates<", "><").replace('="Gates"', '=""'))
         self.assertIn("cms-choice", self.check(expected=1))
+
+    def test_hidden_list_cannot_satisfy_category_binding(self):
+        self.write("work/gates", self.category.replace("<section ", "<section data-pb-draft "))
+        codes = self.check(expected=1)
+        self.assertTrue({"cms-draft", "cms-list-binding", "cms-missing-home"} <= codes)
+
+    def test_optional_end_tags_on_text_fields(self):
+        for route in ("work/category-layout", "work/gates"):
+            file = self.site / route / "index.html"
+            file.write_text(file.read_text().replace("<span ", "<p ").replace("</span>", "").replace("</p>", ""))
+        self.assertNotIn("cms-filter", self.check())
+        for route in ("work/project-layout", "work/gates/garden-gate"):
+            file = self.site / route / "index.html"
+            file.write_text(file.read_text().replace("</dt>", "").replace("</dd>", "").replace(
+                "</main>", '<ul><li data-pb-field="A">First<li data-pb-field="B">Second</ul></main>'))
+        self.assertNotIn("cms-leaf", self.check())
