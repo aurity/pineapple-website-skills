@@ -126,14 +126,15 @@ class CollectionChecks:
             return self.heading
         return next((name for name, kind in self.fields.items() if kind == "text"), None)
 
-    def has_category_tags(self):
+    def category_field(self):
         # Dashboard infers tags for non-primary Category/Categories text fields.
         for key in ("category", "categories"):
             name = next((n for n in self.fields if n.lower() == key), None)
             if name:
-                return (self.fields[name] == "text" and self.inputs[name] in ("", "text", "tags")
-                        and name != self.primary_text())
-        return False
+                if self.fields[name] == "text" and self.inputs[name] in ("", "text", "tags") and name != self.primary_text():
+                    return name
+                break
+        return None
 
     def has_card_category(self):
         # Fixed filters can also use the card reader's fallback tag names.
@@ -391,7 +392,7 @@ def check_templates(pages, complete=False):
             target = layouts.get(listing.get("data-pb-template-path"))
             if "data-pb-cms-layout" in page.cms.body and not page.cms.choices.get(listing["data-pb-category-field"]):
                 page.issue("cms-choice", "For automatic folders use a choice field with pipe-separated options")
-            if target and not target.cms.has_category_tags():
+            if target and not target.cms.category_field():
                 page.issue("cms-tags", "Check the target template has a non-title Category or Categories tags field")
     for path, records in items.items():
         layout = layouts.get(path)
@@ -411,9 +412,9 @@ def check_templates(pages, complete=False):
                 value = page.cms.values.get(field)
                 if not options:
                     continue
-                if value and value.lower() not in {v.lower() for v in options}:
+                if not value or value.lower() not in {v.lower() for v in options}:
                     page.issue("cms-choice", "Use a category from the template’s choice options", "error")
-                elif value:
+                else:
                     target = listing.get("data-pb-template-path")
                     if paths[page].endswith("/index") and paths[page] != "/index":
                         category_homes[target, value.lower()].add(page)
@@ -424,12 +425,25 @@ def check_templates(pages, complete=False):
             if layout.cms.fields.keys() - page.cms.fields.keys():
                 page.issue("cms-incomplete", "Confirm omitted template fields are intentional on this item")
     if complete:
+        # Multiple index templates may supply choices to the same collection.
+        vocabulary = defaultdict(set)
         for layout in layouts.values():
             for listing in layout.cms.filters:
                 target = listing.get("data-pb-template-path")
                 options = layout.cms.choices.get(listing["data-pb-category-field"], [])
+                vocabulary[target].update(option.lower() for option in options)
                 if any((target, option.lower()) not in category_homes for option in options):
                     layout.issue("cms-missing-home", "Check the folder home for each category choice before relying on automatic placement")
+        for target, allowed in vocabulary.items():
+            if not allowed or target not in layouts:
+                continue
+            field = layouts[target].cms.category_field()
+            if not field:
+                continue
+            for page in items.get(target, []):
+                values = page.cms.values.get(field, "").split(",")
+                if any(tag.strip().lower() not in allowed for tag in values if tag.strip()):
+                    page.issue("cms-unknown-tag", "Check item tags against the linked category choices")
     for candidates in category_homes.values():
         if len(candidates) > 1:
             for page in candidates:

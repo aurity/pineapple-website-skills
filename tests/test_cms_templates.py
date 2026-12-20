@@ -199,3 +199,20 @@ class TemplateChecks(unittest.TestCase):
         self.write("work/gates/garden-gate", self.project.replace(
             "</main>", image + image.replace('alt="Gate"', 'alt="Sample"') + "</main>"))
         self.assertIn("cms-value", self.check(expected=1))
+
+    def test_project_tags_use_linked_choices_only_on_complete_exports(self):
+        path = "work/gates/garden-gate"
+        self.write(path, self.project.replace(">Gates<", ">Gates, Gtaes<"))
+        self.assertIn("cms-unknown-tag", self.check())
+        self.assertNotIn("cms-unknown-tag", self.check(complete=False))
+        self.write(path, self.project.replace(">Gates<", ">GATES, railings<"))
+        self.assertNotIn("cms-unknown-tag", self.check())
+        self.write(path, self.project.replace(">Gates<", ">Bespoke<"))
+        for file in ("work/category-layout", "work/gates"):
+            page = self.site / file / "index.html"
+            page.write_text(page.read_text().replace('data-pb-category-field="Project category"', ""))
+        self.assertNotIn("cms-unknown-tag", self.check())
+
+    def test_empty_choice_cannot_route_new_items(self):
+        self.write("work/gates", self.category.replace(">Gates<", "><").replace('="Gates"', '=""'))
+        self.assertIn("cms-choice", self.check(expected=1))
