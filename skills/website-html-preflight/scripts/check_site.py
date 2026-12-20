@@ -267,7 +267,9 @@ class Page(HTMLParser):
             return
         _, a, parts = self.stack[index]
         if "data-pb-field" in a and not any(t == "template" for t, _, _ in self.stack):
-            self.cms.values.setdefault(a["data-pb-field"], "".join(parts).strip())
+            value = "".join(parts).strip()
+            if self.cms.values.setdefault(a["data-pb-field"], value) != value:
+                self.issue("cms-value", "Keep repeated text fields consistent on this page", "error")
         if self.cms.depth is not None and any(
             t == "template" and ("data-pb-item" in attrs or "data-pb-empty" in attrs)
             for t, attrs, _ in self.stack[index + 1:]

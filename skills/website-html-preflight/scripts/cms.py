@@ -72,6 +72,7 @@ class CollectionChecks:
         self.body = {}
         self.fields = {}
         self.values = {}
+        self.images = {}
         self.parts = set()
         self.filters = []
         self.choices = {}
@@ -105,6 +106,9 @@ class CollectionChecks:
                 kind = "gallery"
             elif tag == "img":
                 kind = "image"
+                image = (a.get("src", ""), a.get("alt", ""))
+                if self.images.setdefault(name, image) != image:
+                    self.page.issue("cms-value", "Keep repeated image sources and alt text consistent", "error")
             else:
                 if tag not in FIELD_TAGS:
                     self.page.issue("cms-field", "Use a supported text leaf for a connected field", "error")
@@ -315,17 +319,31 @@ def import_paths(pages):
         while directory:
             folders.add("/" + directory)
             directory = directory.rpartition("/")[0]
-    return {
-        page: (page.route + "index" if page.route == "/" or (page.route.endswith("/") and page.route[:-1] in folders)
-               else page.route.rstrip("/"))
-        for page in pages
-    }
+    paths = {}
+    seen = {}
+    for page in pages:
+        route = page.route.rstrip("/")
+        if page.route.endswith("/"):
+            if route.endswith("/index"):
+                page.issue("cms-route", "Choose a folder name other than the reserved index", "error")
+            if not route or route in folders:
+                route += "/index"
+        if route in seen:
+            page.issue("cms-route", f"Same saved path as {seen[route]}", "error")
+        if route in folders:
+            page.issue("cms-route", "A folder and a page cannot use the same saved path", "error")
+        seen[route] = page.file
+        paths[page] = route
+    return paths
 
 
 def check_templates(pages, complete=False):
     """Compare portable paths, never infer destination identity from an exported ID."""
     missing = "error" if complete else "review"
-    paths = import_paths(pages)
+    has_models = complete or any(p.cms.body.keys() & {
+        "data-pb-model", "data-pb-cms-layout", "data-pb-template-path", "data-pb-template-id"
+    } for p in pages)
+    paths = import_paths(pages) if has_models else {}
     layouts = {}
     items = defaultdict(list)
     category_homes = defaultdict(set)
@@ -342,7 +360,7 @@ def check_templates(pages, complete=False):
                 page.issue("cms-layout", "Remove item connections from the layout body", "error")
             elif layout:
                 route = paths[page]
-                if route == "/index" or route in layouts:
+                if route == "/index":
                     page.issue("cms-layout", "Give each layout a unique saved page path", "error")
                 if not cms.fields:
                     page.issue("cms-fields", "Connect the fields that the owner should edit", "error")

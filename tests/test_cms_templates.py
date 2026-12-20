@@ -180,3 +180,22 @@ class TemplateChecks(unittest.TestCase):
             </section></main></body>""")
         self.assertIn("missing-collection", self.check("--expect-collection", "posts", expected=1))
         self.assertNotIn("posts", {row["source"] for row in self.report["collections"]})
+
+    def test_saved_paths_must_be_unique_across_all_pages(self):
+        self.write("work/index", "<body><main><h1>Another home</h1></main></body>")
+        self.write("work", "<body><main><h1>Overview</h1></main></body>")
+        self.assertIn("cms-route", self.check(expected=1))
+
+    def test_duplicate_bindings_must_agree(self):
+        repeat = '<span data-pb-field="Project name">Garden gate</span>'
+        self.write("work/gates/garden-gate", self.project.replace("</main>", repeat + "</main>"))
+        self.assertNotIn("cms-value", self.check())
+        self.write("work/gates/garden-gate", self.project.replace(
+            "</main>", repeat.replace("Garden gate", "Sample name") + "</main>"))
+        self.assertIn("cms-value", self.check(expected=1))
+
+    def test_repeated_images_keep_the_same_alt_text(self):
+        image = '<img data-pb-field="Cover" src="/images/studio.png" width="100" height="100" alt="Gate">'
+        self.write("work/gates/garden-gate", self.project.replace(
+            "</main>", image + image.replace('alt="Gate"', 'alt="Sample"') + "</main>"))
+        self.assertIn("cms-value", self.check(expected=1))
