@@ -124,6 +124,32 @@ class ExportChecks(unittest.TestCase):
         self.change("<head>", '<head><base href="https://old.example/"><base href="/">')
         self.assertIn("source-host", self.findings("--browser", "--source-host", "old.example"))
 
+    def test_invalid_loader_url_reports_a_finding(self):
+        self.change("</head>", '<script src="https://[bad/webfont.js"></script></head>')
+        self.assertIn("invalid-url", self.findings())
+
+    def test_theme_families_need_no_files(self):
+        self.change("</style>", ":root{--font-heading:Manrope, sans-serif;--font-body:'DM Sans', sans-serif} /* @font-face {} */</style>")
+        self.assertNotIn("font-source", self.findings("--strict", expected=0))
+        (self.site / "unused.WOFF2").write_bytes(b"sample")
+        self.assertIn("font-asset", self.findings(expected=0))
+
+    def test_font_delivery_review(self):
+        original = self.inner.read_text()
+        for loader in (
+            '<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Manrope">',
+            '<link rel="preload" as="font" href="https://fonts.example/test.woff2">',
+            '<script src="https://ajax.googleapis.com/ajax/libs/webfont/1/webfont.js"></script>',
+            '<script>WebFont.load({})</script>',
+            '<script>new FontFace("Manrope", "url(test.woff2)")</script>',
+            '<style>@font-face{font-family:Manrope;src:local(Manrope)}</style>',
+            '<style>@import "https://fonts.googleapis.com/css2?family=Manrope";</style>',
+        ):
+            with self.subTest(loader=loader):
+                self.inner.write_text(original)
+                self.change("</head>", loader + "</head>")
+                self.assertIn("font-source", self.findings(expected=0))
+
     def test_embedded_woff2_review(self):
         self.change("</style>", "/* @font-face{src:url(data:font/woff2;base64,d09GMg==)} */</style>")
         self.assertNotIn("embedded-font", self.findings("--strict", expected=0))

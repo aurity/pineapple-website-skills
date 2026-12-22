@@ -70,6 +70,13 @@ def css_urls(css):
 
 
 class Page(HTMLParser):
+    def inspect_url(self, value):
+        try:
+            return urlsplit(value)
+        except ValueError:
+            self.issue("invalid-url", "Invalid URL", "error")
+            return urlsplit("")
+
     def __init__(self, file, editable_sections=False):
         super().__init__()
         self.file = file
@@ -86,6 +93,7 @@ class Page(HTMLParser):
         self.landmarks = defaultdict(list)
         self.findings = []
         self.css = []
+        self.font_source = False
         self.title = ""
         self.heading = ""
         self.lang = ""
@@ -193,6 +201,10 @@ class Page(HTMLParser):
         if tag == "link":
             rel = a.get("rel", "").lower().split()
             href = a.get("href", "")
+            if ("preload" in rel and a.get("as", "").lower() == "font") or (
+                "stylesheet" in rel and self.inspect_url(href).hostname in ("fonts.googleapis.com", "use.typekit.net")
+            ):
+                self.font_source = True
             if "canonical" in rel:
                 if "canonical" in self.meta:
                     self.issue("duplicate-canonical", "Use one canonical URL")
@@ -219,10 +231,7 @@ class Page(HTMLParser):
             location = a["data-pb-map"]
             if tag != "a" or not location or len(location) > 512:
                 self.issue("map-location", "Use a map link with a verified address", "error")
-            try:
-                href = urlsplit(a.get("href", ""))
-            except ValueError:
-                href = urlsplit("")
+            href = self.inspect_url(a.get("href", ""))
             params = parse_qs(href.query, keep_blank_values=True)
             if not (
                 href.scheme == "https"
@@ -262,13 +271,15 @@ class Page(HTMLParser):
             if a.get("alt"):
                 for _, _, text in self.stack:
                     text.append(a["alt"])
+        if tag == "script" and self.inspect_url(a.get("src", "")).path.endswith("/webfont.js"):
+            self.font_source = True
         self.media_refs(tag, a)
         if a.get("style"):
             self.css.append(a["style"])
         if (tag == "script" and a.get("type", "").lower() != "application/ld+json") or any(
             key.startswith("on") for key in a
         ):
-            self.issue("script", "Review trusted code before publishing and verify the fallback without scripts")
+            self.issue("script", "Review code before interactive Preview or publication and verify the fallback without scripts")
             if tag == "script" and ("data-website-id" in a or "analytics.pineapplebuilder.com/script.js" in a.get("src", "")):
                 self.issue("duplicate-tracker", "Check for a second tracker before enabling Pineapple analytics")
         if tag == "form" and a.get("data-pb-form") == "contact":
@@ -308,6 +319,10 @@ class Page(HTMLParser):
                     remaining = remaining.partition(",")[2].strip()
 
     def handle_data(self, data):
+        if self.stack and self.stack[-1][0] == "script" and re.search(
+            r"\b(?:new\s+FontFace|WebFont\.load)\s*\(|fonts\.googleapis\.com/css", data
+        ):
+            self.font_source = True
         if self.stack and self.stack[-1][0] == "style":
             self.css.append(data)
         if any(t in ("template", "script", "style") for t, _, _ in self.stack):
@@ -444,6 +459,8 @@ class Page(HTMLParser):
         # A review signal only. Effects and embedded artwork can inflate this count.
         literals = set()
         for css in self.css:
+            if re.search(r"@font-face\b|@import[^;]*(?:fonts\.googleapis\.com|use\.typekit\.net)", re.sub(r"/\*.*?\*/", "", css, flags=re.S), re.I):
+                self.font_source = True
             for value in re.findall(r"#[a-fA-F0-9]{3,8}\b", css):
                 value = value.lower()
                 if len(value) in (4, 5):
@@ -452,10 +469,12 @@ class Page(HTMLParser):
                     literals.add(value)
             for url in css_urls(css):
                 if not embedded_font and re.match(r"data:(?:font/woff2?|application/font-woff2?);base64,", url, re.I):
-                    self.issue("embedded-font", "Check whether embedded fonts can share standalone WOFF2 files across pages")
+                    self.issue("embedded-font", "Use theme fonts when available. Verify any required custom font and avoid duplicate sources.")
                     embedded_font = True
                 if not url.startswith("#"):
                     self.refs.append(("asset", url))
+        if self.font_source:
+            self.issue("font-source", "Check for duplicate font loading. Let Pineapple supply theme fonts and verify custom exceptions.")
         if len(literals) > 10:
             self.issue(
                 "color-inventory",
@@ -493,6 +512,9 @@ def check(root, origin="", browser=False, source_hosts=(), complete_cms=False, e
     cms_pages = [p for p in pages.values() if not re.fullmatch(r"(?:site-?map|404)(?:/index)?\.html?", p.file, re.I)]
     templates = check_templates(cms_pages, complete_cms)
     home = next((p for p in pages.values() if p.route == "/"), None)
+    for name in sorted(files):
+        if name.lower().endswith((".woff", ".woff2", ".ttf", ".otf", ".eot")):
+            (home or next(iter(pages.values()))).issue("font-asset", f"Check {name} against the saved theme. Omit files for theme fonts.")
     if not home:
         next(iter(pages.values())).issue("homepage", "Confirm which page owns the shared layout")
     seen = {}

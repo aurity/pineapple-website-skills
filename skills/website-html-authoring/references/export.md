@@ -45,14 +45,16 @@ h1, h2, h3, h4, h5, h6 { font-family: var(--font-heading) }
 button, input, textarea, select { font-family: inherit }
 ```
 
+- For Pineapple, check Website Design first. Use `pineapple_get_theme` for an existing site. Map `fontFamily` to headings and `fontFamilyParagraph` to body text and controls. On a new site choose one or two families available in the theme. Use plain family stacks as above so the importer can bind the roles. Keep the saved theme unchanged during a page import.
+- Let Pineapple load theme families once. Omit their font binaries, embedded data, `@font-face`, preloads, provider stylesheets, CSS imports and loading scripts. System fallbacks need no uploads. Only supply a custom font when it is explicitly required, unavailable in the theme and licensed for this use. Preserve deliberate custom exceptions during cleanup.
 - Replace the example families with the approved names. Check the text across languages, including accented letters, punctuation and numerals. Keep fallbacks in every stack.
-- For licensed local fonts, share one WOFF2 asset per actual face or variable range across routes. Declare its real family, weight, style and `font-display: swap` in the shared CSS included in each document. Use stable root-relative asset paths and include required licenses. Repeating base64 fonts in HTML prevents independent caching.
+- Only for a required custom family outside the theme, share one licensed WOFF2 asset per actual face or variable range across routes. Declare its real family, weight, style and `font-display: swap` in the shared CSS included in each document. Use stable root-relative asset paths and include required licenses. Repeating base64 fonts in HTML prevents independent caching.
 - Use one source per face. Remove duplicate provider links, imports and loaders when bundling local files. If an external provider is required, request only used weights and styles. Check provider access separately when the preflight runs offline.
 - Keep custom display exceptions explicit. Leave destination-specific variables and metadata to the importer. Confirm the destination preserves the source stacks and can change both roles in a disposable preview.
 
 ## Images and media
 
-- Supply each file used by HTML, responsive sources, icons, video posters and CSS backgrounds. Include fonts you can redistribute, or use reliable HTTPS sources with fallbacks. Check usage rights. Give each distinct local file a unique, stable basename so file pickers can resolve it unambiguously.
+- Supply each file used by HTML, responsive sources, icons, video posters and CSS backgrounds. Follow the font delivery rules above for any required custom fonts. Check usage rights. Give each distinct local file a unique, stable basename so file pickers can resolve it unambiguously.
 - Use `img` or `picture` for content images. Provide useful alt text, or empty alt for decoration. Give intrinsic width and height, preserve aspect ratio and use responsive sizes. Optimize file sizes. Keep the prominent first image available immediately and lazy-load offscreen imagery when appropriate.
 - Preserve deliberate crops. Check faces, labels, text overlays and contrast at every width. Keep essential text in HTML. Prefer the same file for repeated assets. Confirm whether the destination reuses uploads.
 - Verify the actual files on disk, including letter case. A URL in metadata does not supply a missing image. Keep a list of hosted assets that require an online check.

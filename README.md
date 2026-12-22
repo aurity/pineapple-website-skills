@@ -84,6 +84,12 @@ For [Pineapple contact forms](skills/website-html-authoring/references/component
 
 Errors include broken local references and missing required page information. Review items include possible design drift and dependencies on scripts. Check each finding in context. Exit codes are 0 for a passing run, 1 for findings that fail the run and 2 for setup or usage errors.
 
+### Pineapple import review
+
+Check the complete export with `--editable-sections --browser`. Compare font sources and packaged font files against Website Design before uploading anything. Review each page with shared navigation and confirm each movable section has its own boundary, including moving logo strips. Use CSS for simple motion with accessible controls and a reduced-motion layout.
+
+The offline check disables page scripts. Review trusted code separately in isolated Preview and check the script-free experience in the editor and inspection tools. Keep form delivery and published behavior separate from these checks.
+
 ### Optional browser check
 
 For site migrations, add `--browser --source-host old.example --source-host www.old.example` for the previous hosts that should no longer receive navigation. The offline browser checks link destinations in each page and its collection templates without opening them. Check the original export and a local copy of the saved pages with shared navigation included.
