@@ -70,9 +70,11 @@ def css_urls(css):
 
 
 class Page(HTMLParser):
-    def __init__(self, file):
+    def __init__(self, file, editable_sections=False):
         super().__init__()
         self.file = file
+        self.editable_sections = editable_sections
+        self.main_sections = 0
         self.route = page_path(file)
         self.stack = []
         self.tags = Counter()
@@ -91,6 +93,29 @@ class Page(HTMLParser):
 
     def issue(self, code, detail, level="review"):
         self.findings.append((self.file, level, code, detail))
+
+    def check_section(self, tag, attrs, parents):
+        if not parents or tag in ("script", "style", "template"):
+            return
+        parent = parents[-1]
+        line = self.getpos()[0]
+        if parent == "body":
+            if tag in ("header", "main", "footer"):
+                return
+            if tag == "a" and attrs.get("href", "").startswith("#") and (
+                "data-skip-link" in attrs or {"skip", "skip-link", "skip-to-content"}.intersection(attrs.get("class", "").split())
+            ):
+                return
+            self.issue("editable-sections", f"Check <{tag}> on line {line} for page content outside main")
+        elif parent == "main":
+            if tag != "section":
+                self.issue("editable-sections", f"Place <{tag}> on line {line} inside a section")
+                return
+            self.main_sections += 1
+            if "data-pb-collection" in attrs:
+                self.issue("editable-sections", f"Move the collection marker on line {line} inside the section")
+        elif tag == "section" and "main" in parents:
+            self.issue("editable-sections", f"Make the section on line {line} a direct child of main")
 
     def handle_starttag(self, tag, attrs):
         if tag in IMPLIED_END:
@@ -114,6 +139,8 @@ class Page(HTMLParser):
             if tag not in VOID:
                 self.stack.append((tag, a, []))
             return
+        if self.editable_sections:
+            self.check_section(tag, a, parents)
         self.cms.binding(tag, a, void=tag in VOID)
         self.tags[tag] += 1
         if "data-umami-event" in a:
@@ -285,6 +312,8 @@ class Page(HTMLParser):
             self.css.append(data)
         if any(t in ("template", "script", "style") for t, _, _ in self.stack):
             return
+        if self.editable_sections and self.stack and self.stack[-1][0] in ("main", "body") and data.strip():
+            self.issue("editable-sections", f"Place loose text on line {self.getpos()[0]} inside a section")
         for tag, props, text in self.stack:
             if tag in ("a", "title", "button", "h1", "figcaption") or "data-pb-field" in props or "data-pb-caption" in props:
                 text.append(data)
@@ -355,6 +384,8 @@ class Page(HTMLParser):
         self.contact_forms[name].append((kind, attrs))
 
     def inspect(self):
+        if self.editable_sections and not self.main_sections:
+            self.issue("editable-sections", "Add at least one section directly inside main")
         if self.cms.depth is not None:
             self.cms.error("unclosed", "Close the collection wrapper")
             self.cms.close(0)
@@ -443,12 +474,12 @@ def inventory(root):
     return files
 
 
-def check(root, origin="", browser=False, source_hosts=(), complete_cms=False):
+def check(root, origin="", browser=False, source_hosts=(), complete_cms=False, editable_sections=False):
     files = inventory(root)
     pages = {}
     for name in sorted(files):
         if name.lower().endswith((".html", ".htm")):
-            p = Page(name)
+            p = Page(name, editable_sections=editable_sections)
             pages[name] = p
             try:
                 p.feed(files[name].read_text(encoding="utf-8-sig"))
@@ -584,6 +615,7 @@ def main():
                         help="Require this CMS source in the export (repeatable)")
     parser.add_argument("--expect-template", action="append", default=[],
                         help="Require a CMS layout at this saved path (repeatable)")
+    parser.add_argument("--editable-sections", action="store_true", help="Check Pineapple section movement inside main")
     parser.add_argument("--json", action="store_true")
     parser.add_argument(
         "--browser",
@@ -600,7 +632,8 @@ def main():
     if any(not re.fullmatch(r"[\w-]+(?:[.][\w-]+)*[.]?", host) for host in args.source_host):
         parser.error("Use a previous hostname without a scheme, port or path")
     try:
-        report = check(args.site.resolve(), origin, args.browser, args.source_host, complete_cms=bool(args.expect_template))
+        report = check(args.site.resolve(), origin, args.browser, args.source_host,
+                       complete_cms=bool(args.expect_template), editable_sections=args.editable_sections)
     except (OSError, ValueError, ImportError, RuntimeError) as exc:
         parser.error(str(exc))
     for path in sorted(set(args.expect_template) - report["templates"].keys()):

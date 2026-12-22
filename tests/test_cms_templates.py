@@ -20,7 +20,7 @@ class TemplateChecks(unittest.TestCase):
         self.site = Path(temp.name)
         project, item, category, home = re.findall(r"```html\n(.*?)\n```", GUIDE.read_text(), re.S)
         project = project.replace("gate.jpg", "studio.png")
-        self.write("", "<body><main><h1>Work</h1></main></body>")
+        self.write("", "<body><main><section><h1>Work</h1></section></main></body>")
         self.write("work/project-layout", project)
         self.write("work/category-layout", category)
         self.project = project.replace(project.splitlines()[0], item)
@@ -53,7 +53,8 @@ class TemplateChecks(unittest.TestCase):
     def test_guide(self):
         self.write("work/railings", self.category.replace(">Gates<", ">Railings<").replace('="Gates"', '="Railings"'))
         self.write("work/railings/balcony", self.project.replace(">Gates<", ">Railings<"))
-        codes = self.check()
+        codes = self.check("--editable-sections")
+        self.assertNotIn("editable-sections", codes)
         self.assertFalse([code for code in codes if code.startswith("cms-")])
         self.assertEqual({path: row["items"] for path, row in self.report["templates"].items()},
                          {"/work/project-layout": 2, "/work/category-layout": 2})
@@ -218,7 +219,7 @@ class TemplateChecks(unittest.TestCase):
         self.assertIn("cms-choice", self.check(expected=1))
 
     def test_hidden_list_cannot_satisfy_category_binding(self):
-        self.write("work/gates", self.category.replace("<section ", "<section data-pb-draft "))
+        self.write("work/gates", self.category.replace('<section id="projects"', '<section data-pb-draft id="projects"'))
         codes = self.check(expected=1)
         self.assertTrue({"cms-draft", "cms-list-binding", "cms-missing-home"} <= codes)
 
@@ -257,7 +258,7 @@ class TemplateChecks(unittest.TestCase):
         self.assertNotIn("cms-choice", self.check())
 
     def test_hidden_category_list_or_parent_does_not_count(self):
-        for tag in ("<section", "<main"):
+        for tag in ("<div", "<section", "<main"):
             self.write("work/gates", self.category.replace(tag, tag + " hidden"))
             self.assertTrue({"cms-hidden", "cms-list-binding"} <= self.check(expected=1))
             self.assertEqual(len(self.report["collections"]), 1)
@@ -292,11 +293,11 @@ class TemplateChecks(unittest.TestCase):
         self.assertIn("cms-content", self.check(expected=1))
 
     def test_preserved_lists_require_a_matching_key(self):
-        self.write("work/gates", self.category.replace("<section ", '<section data-pb-index-list="projects" '))
+        self.write("work/gates", self.category.replace("<div ", '<div data-pb-index-list="projects" '))
         self.assertIn("cms-index-list", self.check(expected=1))
 
     def test_rich_container_cannot_itself_be_a_list(self):
-        self.write("work/gates", self.category.replace("<section ", '<section data-pb-index-content="intro" '))
+        self.write("work/gates", self.category.replace("<div ", '<div data-pb-index-content="intro" '))
         self.assertIn("cms-content", self.check(expected=1))
 
     def test_optional_table_group_end_tags(self):
@@ -338,9 +339,9 @@ class TemplateChecks(unittest.TestCase):
                    '<span data-pb-field="Category">Gates</span></main></body>')
 
         def add_lists(source, first, second):
-            original = re.search(r"<section .*?</section>", source, re.S).group()
-            lists = original.replace("<section ", f'<section data-pb-index-list="{first}" ')
-            lists += original.replace("<section ", f'<section data-pb-index-list="{second}" ').replace(
+            original = re.search(r"<div data-pb-collection=.*?</div>", source, re.S).group()
+            lists = original.replace("<div ", f'<div data-pb-index-list="{first}" ')
+            lists += original.replace("<div ", f'<div data-pb-index-list="{second}" ').replace(
                 "/work/project-layout", "/work/other")
             return source.replace(original, lists)
 
@@ -364,7 +365,7 @@ class TemplateChecks(unittest.TestCase):
 
     def test_hidden_templates_still_supply_dashboard_choices(self):
         category = self.site / "work/category-layout/index.html"
-        hidden = category.read_text().replace("<section ", "<section hidden ")
+        hidden = category.read_text().replace("<div ", "<div hidden ")
         hidden = hidden.replace("Gates|Railings", "Doors").replace(">Gates<", ">Doors<").replace('="Gates"', '="Doors"')
         other = self.site / "work/hidden-layout"
         other.mkdir()
