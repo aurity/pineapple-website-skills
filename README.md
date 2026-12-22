@@ -33,7 +33,7 @@ Download and unzip this repository. Copy the three **folders inside** `skills/` 
 Follow the [template and category example](skills/website-html-authoring/references/cms-templates.md). A detail template owns the design. Each real page holds the editable values. Category cards read those same items. Keep paid products in the existing catalogue. On a complete export like the example, check both layouts and the page lists.
 
 ```sh
-python3 skills/website-html-preflight/scripts/check_site.py /path/to/export --json \
+python3 skills/website-html-preflight/scripts/check_site.py /path/to/export --editable-sections --json \
   --expect-template /work/project-layout --expect-template /work/category-layout --expect-collection pages
 ```
 
@@ -49,7 +49,7 @@ Generate a two-page CMS example in a **new** directory and check it locally.
 
 ```sh
 python3 examples/build.py --cms foldroom-cms
-python3 skills/website-html-preflight/scripts/check_site.py foldroom-cms --origin https://foldroom.example --strict --json \
+python3 skills/website-html-preflight/scripts/check_site.py foldroom-cms --editable-sections --origin https://foldroom.example --strict --json \
   --expect-collection posts --expect-collection pages --expect-collection products --expect-collection testimonials
 ```
 
@@ -73,6 +73,7 @@ Expected result is `2 pages, 0 findings`. Replace `examples/foldroom` with the f
 | --- | --- |
 | `--origin https://your-site.example` | Resolve absolute URLs on this origin against the local export. Verify any deliberately excluded routes separately. |
 | `--json` | Return individual findings by file, level, code and detail. |
+| `--editable-sections` | Flag loose content, nested sections and collection markers that prevent independent section editing in Pineapple. Use with `--strict` to require review before import. |
 | `--expect-template /work/project-layout` | Require this layout and check all referenced templates are in the complete export. Repeat for each layout. |
 | `--expect-collection posts` | Require a CMS source anywhere in the export. Repeat for each source. |
 | `--expect-event explore_workshops` | Require a named click event. Repeat for each planned event. |

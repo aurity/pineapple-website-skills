@@ -30,20 +30,24 @@ Save a separate HTML document at `/work/project-layout`. Keep template examples 
 ```html
 <body data-pb-model="Projects" data-pb-cms-layout>
   <main>
-    <h1 data-pb-field="Project name">Garden gate</h1>
-    <span data-pb-field="Category" data-pb-input="tags">Gates</span>
-    <p data-pb-field="Summary" data-pb-part="Summary">An oak gate with forged hinges.</p>
-    <div data-pb-gallery="Photos" data-pb-part="Photos">
-      <figure><img src="/images/gate.jpg" width="960" height="640" alt="Oak gate with forged hinges"></figure>
-    </div>
-    <p data-pb-field="Description" data-pb-input="paragraph" data-pb-part="Description">The hinges follow the curve of the arch.</p>
-    <dl>
-      <div data-pb-part="Label 1"><dt data-pb-field="Label 1">Finish</dt><dd data-pb-field="Detail 1">Oiled oak</dd></div>
-    </dl>
-    <details data-pb-part="Question 1">
-      <summary><span data-pb-field="Question 1">How wide is the opening?</span></summary>
-      <p data-pb-field="Answer 1" data-pb-input="paragraph">Two metres.</p>
-    </details>
+    <section id="project">
+      <h1 data-pb-field="Project name">Garden gate</h1>
+      <span data-pb-field="Category" data-pb-input="tags">Gates</span>
+      <p data-pb-field="Summary" data-pb-part="Summary">An oak gate with forged hinges.</p>
+      <div data-pb-gallery="Photos" data-pb-part="Photos">
+        <figure><img src="/images/gate.jpg" width="960" height="640" alt="Oak gate with forged hinges"></figure>
+      </div>
+    </section>
+    <section id="details" aria-label="Project details">
+      <p data-pb-field="Description" data-pb-input="paragraph" data-pb-part="Description">The hinges follow the curve of the arch.</p>
+      <dl>
+        <div data-pb-part="Label 1"><dt data-pb-field="Label 1">Finish</dt><dd data-pb-field="Detail 1">Oiled oak</dd></div>
+      </dl>
+      <details data-pb-part="Question 1">
+        <summary><span data-pb-field="Question 1">How wide is the opening?</span></summary>
+        <p data-pb-field="Answer 1" data-pb-input="paragraph">Two metres.</p>
+      </details>
+    </section>
   </main>
 </body>
 ```
@@ -70,18 +74,22 @@ Save this second design at `/work/category-layout`. The choice field supplies th
 ```html
 <body data-pb-model="Categories" data-pb-cms-layout>
   <main>
-    <h1 data-pb-field="Page title">Handmade gates</h1>
-    <span data-pb-field="Project category" data-pb-input="choice" data-pb-options="Gates|Railings">Gates</span>
-    <p data-pb-field="Introduction" data-pb-input="paragraph">Explore completed gates.</p>
-    <section data-pb-collection="pages" data-pb-template-path="/work/project-layout"
-             data-pb-category-field="Project category" data-pb-category="Gates" data-pb-page-size="12">
-      <template data-pb-item>
-        <article>
-          <a data-pb-href="url"><img data-pb-src="image"><h2 data-pb-text="title"></h2></a>
-          <p data-pb-text="description"></p>
-        </article>
-      </template>
-      <template data-pb-empty><p>No projects in this category yet.</p></template>
+    <section id="category">
+      <h1 data-pb-field="Page title">Handmade gates</h1>
+      <span data-pb-field="Project category" data-pb-input="choice" data-pb-options="Gates|Railings">Gates</span>
+      <p data-pb-field="Introduction" data-pb-input="paragraph">Explore completed gates.</p>
+    </section>
+    <section id="projects" aria-label="Projects">
+      <div data-pb-collection="pages" data-pb-template-path="/work/project-layout"
+               data-pb-category-field="Project category" data-pb-category="Gates" data-pb-page-size="12">
+        <template data-pb-item>
+          <article>
+            <a data-pb-href="url"><img data-pb-src="image"><h2 data-pb-text="title"></h2></a>
+            <p data-pb-text="description"></p>
+          </article>
+        </template>
+        <template data-pb-empty><p>No projects in this category yet.</p></template>
+      </div>
     </section>
   </main>
 </body>

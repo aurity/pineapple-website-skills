@@ -30,6 +30,20 @@ Use one site-level `header`, a labelled `nav`, one visible `main` with the page'
 
 Put unique heroes and page-specific calls to action inside `main`. A tool that shares the homepage header should still show the right hero on every route. For page-only updates preserve the destination's shared regions. Flag an intentional site-wide change and its impact separately.
 
+## Make Pineapple page sections movable
+
+For each new or rebuilt Pineapple page, make every independently movable part a direct sibling `<section>` inside `<main>`. Include the hero with the single H1, logo strips, testimonials and closing call to action. Give each section a unique descriptive ID and a heading or short accessible name in the page language. Put full-width backgrounds and vertical padding on the section. Keep width limits, layout groups, cards, forms and CMS collection markers inside it.
+
+```html
+<main id="main">
+  <section id="intro"><h1>Weekend workshops</h1></section>
+  <section id="partners" aria-label="Our partners"><ul><!-- Partner logos --></ul></section>
+  <section id="contact"><h2>Book a place</h2></section>
+</main>
+```
+
+Avoid nested sections, a wrapper around the sections or loose content between them. These break independent selection or movement in the editor. Run website HTML preflight with `--editable-sections` on the complete export. For existing HTML, review flagged content before changing structure. Preserve anchor targets, styling and behavior.
+
 ## Decide what becomes editable before generating pages
 
 For a Pineapple import, inventory repeated records such as projects, services, profiles and case studies. When the owner needs to manage them, follow [CMS templates and connected pages](references/cms-templates.md). Plan one shared detail template, its editable fields, a filled page per item and dynamic cards. Use a separate category template when category homes share a design and carry their own content. Reuse existing models and preserve paths. Keep prices, checkout and bookings in Products. Confirm destination support and flag unresolved mappings before importing.

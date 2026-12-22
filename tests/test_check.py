@@ -50,6 +50,29 @@ class ExportChecks(unittest.TestCase):
         self.collections = report["collections"]
         return {row["code"] for row in report["findings"]}
 
+    def test_pineapple_section_check_is_opt_in(self):
+        strip = '<div role="group" aria-label="Selected projects">Logos</div>'
+        self.change("</main>", strip + "</main>")
+        self.assertNotIn("editable-sections", self.findings("--strict", expected=0))
+        self.assertIn("editable-sections", self.findings("--editable-sections", "--strict"))
+        self.change(strip, '<!-- logos --><section aria-label="Selected projects">' + strip + '</section>')
+        self.assertNotIn("editable-sections", self.findings("--editable-sections", "--strict", expected=0))
+
+    def test_pineapple_nested_sections_and_loose_text(self):
+        for content in ("Loose text", "<section><div><section>Nested</section></div></section>"):
+            with self.subTest(content=content):
+                self.change("</main>", content + "</main>")
+                self.assertIn("editable-sections", self.findings("--editable-sections", expected=0))
+                self.change(content + "</main>", "</main>")
+
+    def test_pineapple_body_allows_skip_links_but_flags_stray_page_content(self):
+        self.change("</main>", '</main><div role="group">Selected projects</div>')
+        self.assertIn("editable-sections", self.findings("--editable-sections", "--strict"))
+        self.change('<div role="group">Selected projects</div>', 'Loose text')
+        self.assertIn("editable-sections", self.findings("--editable-sections", "--strict"))
+        self.change("Loose text", '<!-- end --><template><div>Inert</div></template>')
+        self.assertNotIn("editable-sections", self.findings("--editable-sections", "--strict", expected=0))
+
     def test_migration_requires_browser_url_resolution(self):
         result = subprocess.run([sys.executable, str(SCRIPT), str(self.site), "--source-host", "old.example"],
                                 capture_output=True, text=True, check=False)
