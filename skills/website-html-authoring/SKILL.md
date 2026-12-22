@@ -16,7 +16,7 @@ Read the brief and inspect a representative page, the current theme and any exis
 - **Layout.** Share a content width, horizontal gutters, spacing scale, radii, border treatment and icon style. Reuse templates for repeated page types. Vary composition to support the content. Avoid generating a new design language for each route.
 - **Ownership.** Keep one source for the header, footer, navigation data, component variants and theme. A template or static build step can emit complete, self-contained pages. If working directly with HTML, synchronize repeated fragments and check for drift.
 
-Use one font stack per shared role. Set `--font-heading` and `--font-body` on `:root` and reference them with `font-family` on headings and body. Reuse those variables for navigation, actions, forms and footer. Reserve a different family for a deliberate exception. Avoid adding a typeface just for a signature. See [font delivery](references/export.md#font-delivery) before packaging.
+For Pineapple, reuse the saved Website Design fonts. Leave the global settings unchanged unless the user requests a change. Skip bundled fonts and page-level loaders for theme families. Use one font stack per shared role. Set `--font-heading` and `--font-body` on `:root` and reference them with `font-family` on headings and body. Reuse those variables for navigation, actions, forms and footer. Reserve a different family for a deliberate exception. Avoid adding a typeface just for a signature. See [font delivery](references/export.md#font-delivery) before packaging.
 
 Build [shared buttons](references/components.md#shared-buttons) from the same palette, label style, spacing and shape tokens. Give recurring actions a stable class. Keep a hero's extra height or phone layout local. Use the original effect when a preset would change the design.
 
@@ -42,7 +42,7 @@ For each new or rebuilt Pineapple page, make every independently movable part a 
 </main>
 ```
 
-Avoid nested sections, a wrapper around the sections or loose content between them. These break independent selection or movement in the editor. Run website HTML preflight with `--editable-sections` on the complete export. For existing HTML, review flagged content before changing structure. Preserve anchor targets, styling and behavior.
+Avoid nested sections, a wrapper around the sections or loose content between them. These break independent selection or movement in the editor. Run website HTML preflight with `--editable-sections` on the complete export. For existing HTML, review flagged content before changing structure. Preserve anchor targets, styling and behavior. Keep breadcrumbs with their hero and mutually exclusive steps of one form in a single section. Use internal divs for layout and keep every independently movable band separate.
 
 ## Decide what becomes editable before generating pages
 
@@ -59,7 +59,7 @@ Pass each planned source to website-html-preflight with `--expect-collection` an
 - Keep each heading, paragraph, list item and caption as a natural text unit. A phrase can contain `strong`, `em`, `mark` or a link. Avoid separately positioned words, unnecessary wrapper spans, manual line breaks for layout and text baked into images.
 - Use heading levels for the document outline. Control appearance with shared styles. Keep link destinations and button labels separate from adjacent copy.
 - For Pineapple enquiries, follow [the contact form example](references/components.md#pineapple-contact-forms) before import or use Connect to Leads afterwards. Confirm the target supports it. Preserve other form destinations.
-- Follow [component decisions](references/components.md) for links, buttons, icons, menus, forms, maps, galleries, carousels and moving strips. Prefer semantic HTML with a useful script-free state. Keep runtime dependencies out of the export unless the target supports them.
+- Follow [component decisions](references/components.md) for links, buttons, icons, menus, forms, maps, galleries, carousels and moving strips. Prefer semantic HTML with a useful script-free state. Use CSS transitions and keyframes for simple motion, including logo strips. Reserve JavaScript for behaviour that needs data, state or drawing at runtime. Keep runtime dependencies out of the export unless the target supports them.
 
 Default to a verified directions link. Use the [Pineapple location link](references/components.md#google-maps-in-pineapple-html-pages) for an inline map only after confirming the destination supports it. Leave Google keys and scripts out of the export.
 
