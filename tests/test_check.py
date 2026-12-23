@@ -46,6 +46,7 @@ class ExportChecks(unittest.TestCase):
         self.assertEqual(result.returncode, expected, result.stderr + result.stdout[:600])
         report = json.loads(result.stdout)
         self.assertEqual(report["pages"], 2)
+        self.rows = report["findings"]
         self.events = report["events"]
         self.collections = report["collections"]
         return {row["code"] for row in report["findings"]}
@@ -72,6 +73,28 @@ class ExportChecks(unittest.TestCase):
         self.assertIn("editable-sections", self.findings("--editable-sections", "--strict"))
         self.change("Loose text", '<!-- end --><template><div>Inert</div></template>')
         self.assertNotIn("editable-sections", self.findings("--editable-sections", "--strict", expected=0))
+
+    @unittest.skipUnless(os.environ.get("RUN_BROWSER") == "1", "optional Chromium checks")
+    def test_section_width_checks_the_canvas_even_when_main_is_narrow(self):
+        self.change('<main id="main">', '<main id="main" class="wrap">')
+        self.assertNotIn("section-width", self.findings("--browser", expected=0))
+        self.assertIn("section-width", self.findings("--browser", "--editable-sections"))
+        issues = [r for r in self.rows if r["code"] == "section-width"]
+        self.assertEqual(len(issues), 6)
+        self.assertTrue(all(r["level"] == "error" and r["file"] == "workshops/index.html" for r in issues))
+        for section in ("#intro", "#sessions"):
+            for width in (390, 1024, 1440):
+                self.assertTrue(any(f"{section} at {width}px" in r["detail"] for r in issues))
+
+    @unittest.skipUnless(os.environ.get("RUN_BROWSER") == "1", "optional Chromium checks")
+    def test_section_width_handles_breakpoints_and_inner_gutters(self):
+        self.change("</main>", '<section hidden style="width:70%">Hidden</section></main>')
+        self.assertFalse(self.findings("--browser", "--editable-sections", "--strict", expected=0))
+        self.change("</style>", "@media(max-width:420px){#sessions{margin-left:16px}}</style>")
+        self.assertIn("section-width", self.findings("--browser", "--editable-sections"))
+        issues = [r for r in self.rows if r["code"] == "section-width"]
+        self.assertEqual(len(issues), 1)
+        self.assertIn("#sessions at 390px spans 16–390px", issues[0]["detail"])
 
     def test_migration_requires_browser_url_resolution(self):
         result = subprocess.run([sys.executable, str(SCRIPT), str(self.site), "--source-host", "old.example"],

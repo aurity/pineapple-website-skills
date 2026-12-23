@@ -113,9 +113,11 @@ def build(cms=None):
             links.append(f'<a href="/{slug}"{current}>{name}</a>')
         sessions = (
             """
-    <section class="sessions" id="sessions" aria-label="Weekend sessions">
-      <article><p class="kicker">Saturday · 10 am</p><h2>Lino printing</h2><p>Carve a small block, mix ink and print a series of six cards in three hours.</p></article>
-      <article><p class="kicker">Sunday · 2 pm</p><h2>Fold a book</h2><p>Learn two simple binding folds and make a pocket-sized sketchbook in two hours.</p></article>
+    <section id="sessions" aria-label="Weekend sessions">
+      <div class="wrap sessions">
+        <article><p class="kicker">Saturday · 10 am</p><h2>Lino printing</h2><p>Carve a small block, mix ink and print a series of six cards in three hours.</p></article>
+        <article><p class="kicker">Sunday · 2 pm</p><h2>Fold a book</h2><p>Learn two simple binding folds and make a pocket-sized sketchbook in two hours.</p></article>
+      </div>
     </section>"""
             if route
             else ""
@@ -143,17 +145,19 @@ def build(cms=None):
     <a class="brand" href="/">Foldroom</a>
     <nav aria-label="Main">{" ".join(links)}</nav>
   </div></header>
-  <main class="wrap" id="main">
-    <section class="hero">
-      <div>
-        <p class="kicker">Bristol / {label}</p>
-        <h1>{heading}</h1>
-        <p>{intro}</p>
-        <a class="btn" href="{href}" data-umami-event="{event}">{action}
-          <svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M3 10h14m-6-6 6 6-6 6"/></svg>
-        </a>
+  <main id="main">
+    <section id="intro">
+      <div class="wrap hero">
+        <div>
+          <p class="kicker">Bristol / {label}</p>
+          <h1>{heading}</h1>
+          <p>{intro}</p>
+          <a class="btn" href="{href}" data-umami-event="{event}">{action}
+            <svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M3 10h14m-6-6 6 6-6 6"/></svg>
+          </a>
+        </div>
+        <img src="/images/{image}" width="1200" height="630" alt="{alt}">
       </div>
-      <img src="/images/{image}" width="1200" height="630" alt="{alt}">
     </section>{sessions if route else sections}
   </main>
   <footer><div class="wrap bar">Foldroom · Bristol <a data-umami-event="email_studio" href="mailto:studio@foldroom.example">Email the studio</a></div></footer>

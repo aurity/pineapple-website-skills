@@ -28,6 +28,8 @@ Adapt roles to the site. A dark site may use dark paper and light primary text. 
 
 ## Build once and reuse
 
+Apply section background roles to the [full-width section](../website-html-authoring/SKILL.md#make-pineapple-page-sections-movable). Keep the inner wrapper transparent so the same colour reaches both edges. Give inset panels and cards their own surface role when needed.
+
 Use the existing theme, design tokens, builder swatches or shared stylesheet. Define raw values once per theme. Bind components to roles. For multiple files or static exports, generate every page from the same source. Keep role names stable when colors change. Map light and dark modes to the same role names when both exist.
 
 For plain HTML, this example shows the wiring. Choose values for the actual brand.

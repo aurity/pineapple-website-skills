@@ -32,17 +32,25 @@ Put unique heroes and page-specific calls to action inside `main`. A tool that s
 
 ## Make Pineapple page sections movable
 
-For each new or rebuilt Pineapple page, make every independently movable part a direct sibling `<section>` inside `<main>`. Include the hero with the single H1, logo strips, testimonials and closing call to action. Give each section a unique descriptive ID and a heading or short accessible name in the page language. Put full-width backgrounds and vertical padding on the section. Keep width limits, layout groups, cards, forms and CMS collection markers inside it.
+For each new or rebuilt Pineapple page, make every independently movable part a direct sibling `<section>` inside `<main>`. Include the hero with the single H1, logo strips, testimonials and closing call to action. Give each section a unique descriptive ID and a heading or short accessible name in the page language. Make every section full width by default, even where adjacent backgrounds match. Keep the body, main and outer section free of horizontal margins and width limits. Remove default body margins. Put the background and vertical padding on the section so a colour change reaches both canvas edges. Centre a reusable inner wrapper for gutters, reading width, grids, forms and CMS collections. Use normal block sizing to avoid horizontal overflow from `100vw`.
 
 ```html
 <main id="main">
-  <section id="intro"><h1>Weekend workshops</h1></section>
-  <section id="partners" aria-label="Our partners"><ul><!-- Partner logos --></ul></section>
-  <section id="contact"><h2>Book a place</h2></section>
+  <section id="intro"><div class="wrap"><h1>Weekend workshops</h1></div></section>
+  <section id="partners" aria-label="Our partners">
+    <div class="wrap"><ul><!-- Partner logos --></ul></div>
+  </section>
+  <section id="contact"><div class="wrap"><h2>Book a place</h2></div></section>
 </main>
 ```
 
-Avoid nested sections, a wrapper around the sections or loose content between them. These break independent selection or movement in the editor. Run website HTML preflight with `--editable-sections` on the complete export. For existing HTML, review flagged content before changing structure. Preserve anchor targets, styling and behavior. Keep breadcrumbs with their hero and mutually exclusive steps of one form in a single section. Use internal divs for layout and keep every independently movable band separate.
+```css
+body { margin: 0; }
+.wrap { width: min(76rem, 100% - 2 * var(--gutter, 1rem)); margin-inline: auto; }
+#partners { background: var(--surface); }
+```
+
+Avoid nested sections, a wrapper around the sections or loose content between them. These break independent selection or movement in the editor. Run website HTML preflight with `--editable-sections --browser` on the complete export. For existing HTML, review flagged content before changing structure. Preserve anchor targets, styling and behavior. Keep breadcrumbs with their hero and mutually exclusive steps of one form in a single section. Use internal divs for layout and keep every independently movable band separate.
 
 ## Decide what becomes editable before generating pages
 
