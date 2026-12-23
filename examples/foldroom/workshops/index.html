@@ -61,21 +61,25 @@ footer { margin-top: auto; color: var(--surface); background: var(--dark); }
     <a class="brand" href="/">Foldroom</a>
     <nav aria-label="Main"><a href="/">Studio</a> <a href="/workshops/" aria-current="page">Workshops</a></nav>
   </div></header>
-  <main class="wrap" id="main">
-    <section class="hero">
-      <div>
-        <p class="kicker">Bristol / Workshops</p>
-        <h1>Make a weekend of it.</h1>
-        <p>Cut your first lino block on Saturday or fold a single sheet into a book on Sunday. We provide paper, tools and ink.</p>
-        <a class="btn" href="#sessions" data-umami-event="compare_sessions">Compare sessions
-          <svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M3 10h14m-6-6 6 6-6 6"/></svg>
-        </a>
+  <main id="main">
+    <section id="intro">
+      <div class="wrap hero">
+        <div>
+          <p class="kicker">Bristol / Workshops</p>
+          <h1>Make a weekend of it.</h1>
+          <p>Cut your first lino block on Saturday or fold a single sheet into a book on Sunday. We provide paper, tools and ink.</p>
+          <a class="btn" href="#sessions" data-umami-event="compare_sessions">Compare sessions
+            <svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M3 10h14m-6-6 6 6-6 6"/></svg>
+          </a>
+        </div>
+        <img src="/images/sessions.png" width="1200" height="630" alt="A geometric arrangement of folded green and orange sheets">
       </div>
-      <img src="/images/sessions.png" width="1200" height="630" alt="A geometric arrangement of folded green and orange sheets">
     </section>
-    <section class="sessions" id="sessions" aria-label="Weekend sessions">
-      <article><p class="kicker">Saturday · 10 am</p><h2>Lino printing</h2><p>Carve a small block, mix ink and print a series of six cards in three hours.</p></article>
-      <article><p class="kicker">Sunday · 2 pm</p><h2>Fold a book</h2><p>Learn two simple binding folds and make a pocket-sized sketchbook in two hours.</p></article>
+    <section id="sessions" aria-label="Weekend sessions">
+      <div class="wrap sessions">
+        <article><p class="kicker">Saturday · 10 am</p><h2>Lino printing</h2><p>Carve a small block, mix ink and print a series of six cards in three hours.</p></article>
+        <article><p class="kicker">Sunday · 2 pm</p><h2>Fold a book</h2><p>Learn two simple binding folds and make a pocket-sized sketchbook in two hours.</p></article>
+      </div>
     </section>
   </main>
   <footer><div class="wrap bar">Foldroom · Bristol <a data-umami-event="email_studio" href="mailto:studio@foldroom.example">Email the studio</a></div></footer>

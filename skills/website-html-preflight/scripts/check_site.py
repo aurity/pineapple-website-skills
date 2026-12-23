@@ -637,7 +637,7 @@ def main():
                         help="Require this CMS source in the export (repeatable)")
     parser.add_argument("--expect-template", action="append", default=[],
                         help="Require a CMS layout at this saved path (repeatable)")
-    parser.add_argument("--editable-sections", action="store_true", help="Check Pineapple section movement inside main")
+    parser.add_argument("--editable-sections", action="store_true", help="Check Pineapple section structure and, with --browser, full canvas width")
     parser.add_argument("--json", action="store_true")
     parser.add_argument(
         "--browser",

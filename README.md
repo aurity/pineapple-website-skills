@@ -35,6 +35,8 @@ For destination work, connect your assistant to Pineapple MCP with access to the
 
 > Import the agreed routes as drafts. Keep our shared header, footer and theme unchanged. Verify each saved page and report anything you could not check. Do not publish.
 
+The Pineapple import commands below use [Playwright and Chromium](#browser-setup-for-import-checks). Run them in the environment where you installed Playwright.
+
 ## Make repeated pages editable
 
 > Turn our project pages into one editable collection. Keep existing URLs and photos. Use a shared category design and show matching projects automatically. Check the whole export and show the planned folders before import.
@@ -42,7 +44,7 @@ For destination work, connect your assistant to Pineapple MCP with access to the
 Follow the [template and category example](skills/website-html-authoring/references/cms-templates.md). A detail template owns the design. Each real page holds the editable values. Category cards read those same items. Keep paid products in the existing catalogue. On a complete export like the example, check both layouts and the page lists.
 
 ```sh
-python3 skills/website-html-preflight/scripts/check_site.py /path/to/export --editable-sections --json \
+python3 skills/website-html-preflight/scripts/check_site.py /path/to/export --editable-sections --browser --json \
   --expect-template /work/project-layout --expect-template /work/category-layout --expect-collection pages
 ```
 
@@ -58,7 +60,7 @@ Generate a two-page CMS example in a **new** directory and check it locally.
 
 ```sh
 python3 examples/build.py --cms foldroom-cms
-python3 skills/website-html-preflight/scripts/check_site.py foldroom-cms --editable-sections --origin https://foldroom.example --strict --json \
+python3 skills/website-html-preflight/scripts/check_site.py foldroom-cms --editable-sections --browser --origin https://foldroom.example --strict --json \
   --expect-collection posts --expect-collection pages --expect-collection products --expect-collection testimonials
 ```
 
@@ -82,7 +84,7 @@ Expected result is `2 pages, 0 findings`. Replace `examples/foldroom` with the f
 | --- | --- |
 | `--origin https://your-site.example` | Resolve absolute URLs on this origin against the local export. Verify any deliberately excluded routes separately. |
 | `--json` | Return individual findings by file, level, code and detail. |
-| `--editable-sections` | Flag loose content, nested sections and collection markers that prevent independent section editing in Pineapple. Use with `--strict` to require review before import. |
+| `--editable-sections` | Flag loose content, nested sections and collection markers that prevent independent section editing in Pineapple. Pair with `--browser` to fail on inset or overhanging sections. Use `--strict` to fail on review items too. |
 | `--expect-template /work/project-layout` | Require this layout and check all referenced templates are in the complete export. Repeat for each layout. |
 | `--expect-collection posts` | Require a CMS source anywhere in the export. Repeat for each source. |
 | `--expect-event explore_workshops` | Require a named click event. Repeat for each planned event. |
@@ -95,13 +97,13 @@ Errors include broken local references and missing required page information. Re
 
 ### Pineapple import review
 
-Check the complete export with `--editable-sections --browser`. Compare font sources and packaged font files against Website Design before uploading anything. Review each page with shared navigation and confirm each movable section has its own boundary, including moving logo strips. Use CSS for simple motion with accessible controls and a reduced-motion layout.
+Check the complete export with `--editable-sections --browser`. Each visible section must span the canvas. Put shared width limits on an [inner wrapper](skills/website-html-authoring/SKILL.md#make-pineapple-page-sections-movable). A `section-width` error blocks import, even when the background matches the page. Compare font sources and packaged font files against Website Design before uploading anything. Review each page with shared navigation and confirm each movable section has its own boundary, including moving logo strips. Use CSS for simple motion with accessible controls and a reduced-motion layout.
 
 The offline check disables page scripts. Review trusted code separately in isolated Preview and check the script-free experience in the editor and inspection tools. Keep form delivery and published behavior separate from these checks.
 
-### Optional browser check
+### Browser setup for import checks
 
-For site migrations, add `--browser --source-host old.example --source-host www.old.example` for the previous hosts that should no longer receive navigation. The offline browser checks link destinations in each page and its collection templates without opening them. Check the original export and a local copy of the saved pages with shared navigation included.
+For site migrations, add `--editable-sections --browser --source-host old.example --source-host www.old.example` for the previous hosts that should no longer receive navigation. The offline browser checks link destinations in each page and its collection templates without opening them. Check the original export and a local copy of the saved pages with shared navigation included.
 
 These commands use a local Python environment on macOS or Linux. Installation needs internet access. Rendering uses local files with site scripts disabled and inline styles enabled.
 
@@ -109,7 +111,7 @@ These commands use a local Python environment on macOS or Linux. Installation ne
 python3 -m venv .venv
 .venv/bin/python -m pip install playwright
 .venv/bin/python -m playwright install --only-shell chromium
-.venv/bin/python skills/website-html-preflight/scripts/check_site.py examples/foldroom --origin https://foldroom.example --browser --strict
+.venv/bin/python skills/website-html-preflight/scripts/check_site.py examples/foldroom --origin https://foldroom.example --browser --editable-sections --strict
 ```
 
 The browser pass checks for horizontal overflow, missing local images and empty content. It compares selected text styles and root color variables with the homepage. The checker does not merge colors or change a website.

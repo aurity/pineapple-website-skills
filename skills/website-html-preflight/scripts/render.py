@@ -10,7 +10,7 @@ POLICY = (
     "base-uri 'none'; form-action 'none'; frame-src 'none'"
 )
 
-MEASURE = """async () => {
+MEASURE = """async editableSections => {
   const all = [...document.images]
   await Promise.all(all.map(img => {
     img.loading = 'eager'
@@ -28,6 +28,18 @@ MEASURE = """async () => {
   void root.offsetHeight
   await document.fonts.ready
   const visible = e => e && e.getClientRects().length && getComputedStyle(e).visibility !== 'hidden'
+  const sectionWidths = []
+  if (editableSections) {
+    // A constrained main can make every section match its parent but miss the canvas.
+    const sections = document.querySelectorAll('main > section')
+    sections.forEach((el, index) => {
+      if (!visible(el)) return
+      const {left, right} = el.getBoundingClientRect()
+      if (Math.abs(left) <= 1 && Math.abs(right - root.clientWidth) <= 1) return
+      const label = el.id ? '#' + el.id : 'section ' + (index + 1)
+      sectionWidths.push({label, left: Math.round(left), right: Math.round(right), canvas: root.clientWidth})
+    })
+  }
   const style = getComputedStyle(root)
   const colors = Object.fromEntries([...style].filter(k => k.startsWith('--'))
       .map(k => [k, style.getPropertyValue(k).trim()])
@@ -76,7 +88,7 @@ MEASURE = """async () => {
     broken: all.filter(img => !img.naturalWidth && !/^(https?:)?\\/\\//i.test(img.getAttribute('src') || '')).length,
     empty: !document.body.innerText.trim(),
     hiddenHeading: document.querySelector('h1') && ![...document.querySelectorAll('h1')].some(visible),
-    colors, type
+    colors, type, sectionWidths
   }
 }"""
 
@@ -169,7 +181,14 @@ def render(files, pages, origin, source_hosts=()):
                             count = links["count"]
                             if count:
                                 item.issue("source-host", f"{count} link(s) still point to a previous site host", "error")
-                        result = page.evaluate(MEASURE)
+                        result = page.evaluate(MEASURE, item.editable_sections)
+                        for section in result["sectionWidths"]:
+                            item.issue(
+                                "section-width",
+                                f"{section['label']} at {width}px spans {section['left']}–{section['right']}px. "
+                                f"Expected 0–{section['canvas']}px. Move width limits and gutters inside the section.",
+                                "error",
+                            )
                         if result["overflow"] > 1:
                             item.issue("overflow", f"Horizontal overflow at {width}px", "error")
                         if result["failedFonts"]:
