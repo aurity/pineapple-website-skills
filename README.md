@@ -1,6 +1,6 @@
 # Pineapple Website Skills
 
-Three reusable skills for AI assistants that build and check websites before HTML import into [Pineapple Builder](https://www.pineapplebuilder.com/). Use them together for a new site or run a preflight on an existing export. The checker runs locally without a Pineapple account.
+Four reusable skills for AI assistants that build, check and import websites into [Pineapple Builder](https://www.pineapplebuilder.com/). Use them together for a new site or run a preflight on an existing export. The checker runs locally without a Pineapple account.
 
 [Download the skills and example](https://github.com/aurity/pineapple-website-skills/archive/refs/heads/main.zip) · [Run the checker](#run-the-checker) · [MIT license](LICENSE)
 
@@ -9,10 +9,11 @@ Three reusable skills for AI assistants that build and check websites before HTM
 | [Website HTML authoring](skills/website-html-authoring/SKILL.md) | Reuse navigation, footers, typography and components. Create editable CMS templates, connect items and lists, and deliver responsive pages with complete SEO and media. |
 | [Website color system](skills/website-color-system/SKILL.md) | Start with about eight named color roles, reconcile similar shades and verify site-wide theme edits. |
 | [Website HTML preflight](skills/website-html-preflight/SKILL.md) | Audit every route, identify issues, fix shared sources and retest before importing. |
+| [Pineapple HTML migration](skills/pineapple-html-migration/SKILL.md) | Plan an import, save drafts through MCP and check the results in Pineapple Builder. |
 
 ## Give your assistant the skills
 
-Download and unzip this repository. Copy the three **folders inside** `skills/` into the location for your project. Keep their references and scripts alongside each `SKILL.md`. Review any existing folders with the same names before replacing them.
+Download and unzip this repository. Copy all four **folders inside** `skills/` into the location for your project. Keep their references and scripts alongside each `SKILL.md`. Review any existing folders with the same names before replacing them.
 
 - [Codex](https://learn.chatgpt.com/docs/build-skills) uses `.agents/skills/` in the project.
 - [Claude Code](https://code.claude.com/docs/en/skills) uses `.claude/skills/` in the project.
@@ -25,6 +26,14 @@ Download and unzip this repository. Copy the three **folders inside** `skills/` 
 ### Audit an existing export
 
 > Use website-html-preflight on my exported folder. Check every page against the homepage and its own template. Show broken links and missing images first. Use website-color-system to propose which shades to merge, with their current uses. Keep my files unchanged and tell me what you could actually test.
+
+### Import a site as drafts
+
+For destination work, connect your assistant to Pineapple MCP with access to the intended site. The [migration guide](skills/pineapple-html-migration/references/standalone-html.md) covers partial imports and recovery. The skills work as a set. Installing them grants no account access.
+
+> Use pineapple-html-migration to check my export against the target website. Start with a dry run. List new pages, replacements, missing media and conflicts. Leave the website unchanged.
+
+> Import the agreed routes as drafts. Keep our shared header, footer and theme unchanged. Verify each saved page and report anything you could not check. Do not publish.
 
 ## Make repeated pages editable
 
