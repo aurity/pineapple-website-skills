@@ -22,4 +22,4 @@ For a dry run, return a route plan with creates, replacements, unchanged pages, 
 
 ## Verify the result
 
-Follow the [draft checks](references/standalone-html.md#verify-saved-drafts) on every affected route. Report planned, saved, verified, skipped and blocked counts, with links to drafts, discrepancies and any remaining checks. Distinguish offline results, stored draft content, rendered Preview and verified live behavior. Keep credentials and private reports out of shared artifacts.
+Follow the [draft checks](references/standalone-html.md#verify-saved-drafts) on every affected route. Show inline desktop and mobile previews for visual reviews when available. Report planned, saved, verified, skipped and blocked counts, with links to drafts, discrepancies and any remaining checks. Distinguish offline results, stored draft content, rendered Preview and verified live behavior. Keep credentials and private reports out of shared artifacts.
