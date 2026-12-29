@@ -23,6 +23,12 @@ Download and unzip this repository. Copy all four **folders inside** `skills/` i
 
 > Use website-html-authoring and website-color-system to build the pages in my brief. Share the header, footer, type scale and palette. Export complete HTML and assets for each route. Run website-html-preflight, fix the issues you can verify and retest. Return the export and list anything that needs a decision or a connection. Stop before import or publication.
 
+### Add or update one page
+
+> Add a service page using our existing design. Show its search listing and social image at sharing size. Check links to and from the page, form validation and mobile layout. Keep it local and list any checks that need Pineapple or a published page.
+
+Follow the [page checklist](skills/website-html-authoring/references/export.md#identity-of-every-page) for each changed route. Preflight's `--json` report includes a private `page_checks` inventory. After an authorized save, [compare Pineapple's SEO settings](skills/pineapple-html-migration/references/standalone-html.md#verify-page-seo) with that inventory. SEO changes can affect a published page independently of its HTML draft.
+
 ### Audit an existing export
 
 > Use website-html-preflight on my exported folder. Check every page against the homepage and its own template. Show broken links and missing images first. Use website-color-system to propose which shades to merge, with their current uses. Keep my files unchanged and tell me what you could actually test.
