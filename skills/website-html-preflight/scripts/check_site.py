@@ -2,6 +2,7 @@
 """Local, read-only checks for a folder of exported HTML. Python 3.10+."""
 
 import argparse
+import hashlib
 import json
 import re
 import sys
@@ -101,6 +102,19 @@ class Page(HTMLParser):
 
     def issue(self, code, detail, level="review"):
         self.findings.append((self.file, level, code, detail))
+
+    def page_check(self):
+        """Only include fields needed to compare an export with its destination."""
+        keys = ("description", "canonical", "robots", "og:title", "og:description",
+                "og:url", "og:image", "og:image:alt", "twitter:card")
+        return {
+            "file": self.file,
+            "route": self.route,
+            "title": self.title,
+            "h1": self.heading,
+            **{key: self.meta.get(key, "") for key in keys},
+            "contact_forms": sorted(self.contact_forms),
+        }
 
     def check_section(self, tag, attrs, parents):
         if not parents or tag in ("script", "style", "template"):
@@ -493,6 +507,14 @@ def inventory(root):
     return files
 
 
+def image_digest(path):
+    digest = hashlib.sha256()
+    with path.open("rb") as stream:
+        for chunk in iter(lambda: stream.read(65536), b""):
+            digest.update(chunk)
+    return digest.digest()
+
+
 def check(root, origin="", browser=False, source_hosts=(), complete_cms=False, editable_sections=False):
     files = inventory(root)
     pages = {}
@@ -519,6 +541,8 @@ def check(root, origin="", browser=False, source_hosts=(), complete_cms=False, e
         next(iter(pages.values())).issue("homepage", "Confirm which page owns the shared layout")
     seen = {}
     media = defaultdict(set)
+    share_images = defaultdict(list)
+    digests = {}
     for p in pages.values():
         for key, value in (
             ("title", p.title),
@@ -579,6 +603,8 @@ def check(root, origin="", browser=False, source_hosts=(), complete_cms=False, e
                 )
             if f"{u.scheme}://{u.netloc}" not in (LOCAL, origin):
                 p.issue("external", f"Verify hosted {kind} separately")
+                if kind == "share":
+                    share_images[u._replace(fragment="").geturl()].append(p)
                 continue
             path = unquote(u.path).lstrip("/")
             target = next(
@@ -597,6 +623,10 @@ def check(root, origin="", browser=False, source_hosts=(), complete_cms=False, e
                 p.issue("missing-" + kind, f"Unresolved path /{path}", "error")
             elif kind in ("share", "asset") and (target in pages or not files[target].stat().st_size):
                 p.issue("invalid-media", "Expected a non-empty media file at /" + path, "error")
+            elif kind == "share":
+                if target not in digests:
+                    digests[target] = image_digest(files[target])
+                share_images[digests[target]].append(p)
             elif (
                 kind == "link"
                 and target in pages
@@ -606,6 +636,10 @@ def check(root, origin="", browser=False, source_hosts=(), complete_cms=False, e
                 p.issue("fragment", f"Missing target on {target}", "error")
             elif kind == "asset":
                 media[PurePosixPath(target).name].add(target)
+    for group in share_images.values():
+        if len(group) > 1:
+            for page in group:
+                page.issue("reused-share-image", f"{len(group)} pages share this og:image. Confirm it fits each page.")
     if browser:
         from render import render
 
@@ -616,6 +650,7 @@ def check(root, origin="", browser=False, source_hosts=(), complete_cms=False, e
             findings.add(("*", "review", "media-name", f"Several files are named {name}"))
     return {
         "pages": len(pages),
+        "page_checks": [page.page_check() for page in pages.values()],
         "browser": browser,
         "templates": templates,
         "collections": [row for page in cms_pages for row in page.cms.rows],

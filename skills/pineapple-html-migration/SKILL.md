@@ -1,6 +1,6 @@
 ---
 name: pineapple-html-migration
-description: Import a website export or ZIP into Pineapple Builder through MCP, replace existing HTML drafts, migrate shared headers and footers, or verify and resume a partial site migration. Use for destination work after HTML authoring and preflight.
+description: Import a website export or ZIP into Pineapple Builder through MCP, replace existing HTML drafts, migrate shared headers and footers, or verify and resume a partial site migration. Use for destination work on a single new or changed page, per-page SEO settings or a full site after HTML authoring and preflight.
 ---
 
 # Import HTML into Pineapple Builder
@@ -19,6 +19,8 @@ Identify the source, destination workspace, website, environment and requested r
 Use the [MCP draft workflow](references/standalone-html.md#plan-the-import) for discovery, page and shared region updates, uploads and recovery. Check the [destination theme](references/standalone-html.md#check-the-destination-theme) and any [CMS connections](references/standalone-html.md#connect-cms-pages) before saving.
 
 For a dry run, return a route plan with creates, replacements, unchanged pages, exclusions, missing files and conflicts. Stop before any writes. For a site migration, verify a representative draft before repeating a change across the site.
+
+For each new or updated page, [verify page SEO](references/standalone-html.md#verify-page-seo) independently of HTML. Record any settings that could affect a live page before making a change.
 
 ## Verify the result
 

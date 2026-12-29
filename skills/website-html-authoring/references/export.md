@@ -25,7 +25,12 @@ Prepare a page inventory with the route, purpose, unique title, description, H1,
 
 Replace example domains with confirmed public HTTPS URLs. If the destination is unknown, supply the proposed paths and image files and mark final URLs pending. Keep staging domains, temporary download URLs and local paths out of production metadata. Check indexing directives deliberately. Preserve intended exclusions, redirects, language alternates and query or fragment behavior.
 
-Include the actual share image, commonly a 1200 × 630 PNG or JPEG. Keep the main subject clear when cropped. Use a suitable site-wide default only if it represents the page. Verify image accessibility without a login after upload. Confirm all metadata on the **outer page** in the destination and in its served HTML. An embedded document's head may never reach crawlers. Replacing an HTML draft may preserve earlier SEO settings. Check them separately.
+When adding or updating a page, check these details before handoff, even for a one-page export.
+
+1. **Search listing.** Show the proposed title, public path and description together. Name the specific topic and give the reader a reason to visit. Compare sibling pages for copied text. Preserve accurate approved copy. Only use claims the page supports.
+2. **Social preview.** Include the actual share image, commonly a 1200 × 630 PNG or JPEG. Reuse the site's visual style and suitable approved assets. If the image is missing or generic, create a page-specific option within scope. A service can illustrate the workflow, a case study can lead with a verified result, and an article can show a chart or example. Keep text legible at thumbnail size, describe the image in `og:image:alt` and check cropping. A shared default can be intentional. Show the image with its title and description. Label alternatives as proposals and keep preview-only assets local.
+3. **Links and actions.** Check how visitors reach the page and where they go next, including listing cards, related content and calls to action. Confirm that targets are live or included in the same planned release. Flag any teaser that would lead to an unpublished page. Preserve the underlying draft. For forms, follow the [contact checks](components.md#pineapple-contact-forms) where applicable and distinguish validation from delivery.
+4. **Destination.** Keep a private record of expected values. After an authorized save, compare with the destination's page settings. An HTML replacement can leave old SEO values in place. Once public, inspect the outer response and check that the image loads without a login. Record any check that still needs access or publication.
 
 ## Navigation after migration
 

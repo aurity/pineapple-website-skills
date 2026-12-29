@@ -41,6 +41,15 @@ Menu and search flags do not restrict access. Keep existing visibility settings 
 
 Use a distinct request ID for each operation where supported. If the server requires review, resume the approved operation with unchanged inputs and the same ID. On a stale revision, re-read and reconcile intervening edits. On a size rejection, report the route and measured UTF-8 size. Never truncate HTML. Read every changed target back with its corresponding read tool and compare the saved result with the intended change.
 
+## Verify page SEO
+
+Use the route inventory or the preflight JSON `page_checks` as the expected values. Match the public route to the confirmed page ID and resolve local image paths to the intended hosted assets. Keep staging settings separate from the launch plan.
+
+1. On creation, supply the intended title, description and hosted share image using the supported fields. After every create or replacement, read `pineapple_get_page_seo` again. Compare title, description, image and search visibility with the plan. Check menu visibility separately. Record differences even if the saved HTML matches exactly.
+2. For authorized corrections, send only changed fields to `pineapple_update_page_seo` with the latest SEO read's `updatedAt` as `expected_updated_at` and a distinct request ID. Use `draft_only: true` for unpublished pages when supported. On a published page, SEO edits can go live immediately even when the HTML is a draft. Draft-only permission leaves those changes pending. Respect any required action review. Read back each change and confirm unrelated fields stayed intact.
+3. Before launch, check that links point to published destinations or pages in the same release. List intended indexing changes for new pages and preserve deliberate exclusions. Verify forms as described in [saved draft checks](#verify-saved-drafts). Identify any pending delivery test separately.
+4. After authorized publication, or when checking existing public metadata, verify the public status, final URL, title, description, canonical, indexing directives and Open Graph tags in the **outer HTML**. Check the image loads anonymously and matches the preview. Report local, saved and public results separately. A successful check cannot establish search ranking or cache refresh.
+
 ## Resume a large import
 
 Keep a private checkpoint keyed to the destination and exact export. For each route record its intended action, ID, original revision, request ID, asset mapping and last verified result. Track progress after each save. On restart, check completed work against the destination. If a write timed out, look for the resulting page or revision before retrying. Pause on unexpected differences. Respect rate limits and retry transient reads with bounded delays.

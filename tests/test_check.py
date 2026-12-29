@@ -47,6 +47,7 @@ class ExportChecks(unittest.TestCase):
         report = json.loads(result.stdout)
         self.assertEqual(report["pages"], 2)
         self.rows = report["findings"]
+        self.page_checks = report["page_checks"]
         self.events = report["events"]
         self.collections = report["collections"]
         return {row["code"] for row in report["findings"]}
@@ -330,6 +331,44 @@ class ExportChecks(unittest.TestCase):
 
     def test_clean_export(self):
         self.assertFalse(self.findings("--strict", expected=0))
+
+    def test_page_checks_keep_metadata_and_contact_names_separate_by_route(self):
+        self.change("</head>", '<meta name="robots" content="noindex,follow">'
+                    '<meta name="private-token" content="not-for-report"></head>')
+        self.change("</main>", '''<form data-pb-form="contact" name="enquiry" method="post">
+            <label>Email<input type="email" name="email" value="user@example.org" required></label>
+            <button type="submit">Send</button></form></main>''')
+        self.assertIn("contact-delivery", self.findings(expected=0))
+        pages = {row["route"]: row for row in self.page_checks}
+        self.assertEqual(set(pages), {"/", "/workshops/"})
+        self.assertEqual(pages["/"]["contact_forms"], [])
+        page = pages["/workshops/"]
+        self.assertEqual(page["contact_forms"], ["enquiry"])
+        self.assertEqual(page["title"], "Weekend print workshops | Foldroom")
+        self.assertEqual(page["description"], page["og:description"])
+        self.assertEqual(page["canonical"], "https://foldroom.example/workshops/")
+        self.assertEqual(page["robots"], "noindex,follow")
+        self.assertEqual(page["og:image"], "https://foldroom.example/images/sessions.png")
+        self.assertNotIn("user@example.org", str(page))
+        self.assertNotIn("not-for-report", str(page))
+
+    def test_identical_share_images_with_different_names_need_review(self):
+        images = self.site / "images"
+        (images / "sessions.png").write_bytes((images / "studio.png").read_bytes())
+        self.assertIn("reused-share-image", self.findings(expected=0))
+        self.assertCountEqual(
+            [f["file"] for f in self.rows if f["code"] == "reused-share-image"],
+            ["index.html", "workshops/index.html"],
+        )
+
+    def test_repeated_hosted_share_image_keeps_distinct_query_variants(self):
+        url = "https://media.example/card.png?topic=print"
+        home = self.site / "index.html"
+        home.write_text(home.read_text().replace("https://foldroom.example/images/studio.png", url))
+        self.change("https://foldroom.example/images/sessions.png", url + "#preview")
+        self.assertIn("reused-share-image", self.findings(expected=0))
+        self.change("topic=print", "topic=paper")
+        self.assertNotIn("reused-share-image", self.findings(expected=0))
 
     def test_tracking_and_embed_review(self):
         self.findings("--strict", expected=0)
